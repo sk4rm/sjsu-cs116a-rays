@@ -34,4 +34,17 @@ mod tests {
         assert!(ray.origin == Vec3::default());
         assert!(ray.direction == Vec3::default());
     }
+
+    #[test]
+    fn display_ray() {
+        let ray = Ray::new();
+        assert_eq!(
+            format!("{}", ray),
+            "{ origin: ".to_owned()
+                + &ray.origin.to_string()
+                + ", direction: "
+                + &ray.direction.to_string()
+                + " }"
+        );
+    }
 }
