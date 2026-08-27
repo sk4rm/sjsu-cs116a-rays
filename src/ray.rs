@@ -9,8 +9,19 @@ pub struct Ray {
 }
 
 impl Ray {
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(origin: Vec3, direction: Vec3) -> Self {
+        Self {
+            origin: origin,
+            direction: direction,
+        }
+    }
+
+    pub fn origin(&self) -> Vec3 {
+        self.origin.clone()
+    }
+
+    pub fn direction(&self) -> Vec3 {
+        self.direction.clone()
     }
 }
 
@@ -30,14 +41,14 @@ mod tests {
 
     #[test]
     fn create_new_ray() {
-        let ray = Ray::new();
+        let ray = Ray::default();
         assert!(ray.origin == Vec3::default());
         assert!(ray.direction == Vec3::default());
     }
 
     #[test]
     fn display_ray() {
-        let ray = Ray::new();
+        let ray = Ray::default();
         assert_eq!(
             format!("{}", ray),
             "{ origin: ".to_owned()
@@ -45,6 +56,84 @@ mod tests {
                 + ", direction: "
                 + &ray.direction.to_string()
                 + " }"
+        );
+    }
+
+    #[test]
+    #[allow(unused)]
+    fn get_ray_origin() {
+        let mut ray = Ray::new(
+            Vec3 {
+                x: 1.,
+                y: 2.,
+                z: 3.,
+            },
+            Vec3 {
+                x: 4.,
+                y: 5.,
+                z: 6.,
+            },
+        );
+
+        let origin = ray.origin();
+
+        assert_eq!(
+            origin,
+            Vec3 {
+                x: 1.,
+                y: 2.,
+                z: 3.,
+            }
+        );
+
+        ray.origin.x = 0.;
+
+        assert_eq!(
+            origin,
+            Vec3 {
+                x: 1.,
+                y: 2.,
+                z: 3.,
+            }
+        );
+    }
+
+    #[test]
+    #[allow(unused)]
+    fn get_ray_direction() {
+        let mut ray = Ray::new(
+            Vec3 {
+                x: 1.,
+                y: 2.,
+                z: 3.,
+            },
+            Vec3 {
+                x: 4.,
+                y: 5.,
+                z: 6.,
+            },
+        );
+
+        let direction = ray.direction();
+
+        assert_eq!(
+            direction,
+            Vec3 {
+                x: 4.,
+                y: 5.,
+                z: 6.,
+            }
+        );
+
+        ray.direction.x = 0.;
+
+        assert_eq!(
+            direction,
+            Vec3 {
+                x: 4.,
+                y: 5.,
+                z: 6.,
+            }
         );
     }
 }
