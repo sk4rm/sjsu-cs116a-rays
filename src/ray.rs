@@ -23,6 +23,11 @@ impl Ray {
     pub fn direction(&self) -> Vec3 {
         self.direction.clone()
     }
+
+    pub fn lerp(&self, t: f32) -> Vec3 {
+        // f(t) = a + t * b
+        self.origin + t * self.direction
+    }
 }
 
 impl fmt::Display for Ray {
@@ -42,8 +47,8 @@ mod tests {
     #[test]
     fn create_new_ray() {
         let ray = Ray::default();
-        assert!(ray.origin == Vec3::default());
-        assert!(ray.direction == Vec3::default());
+        assert_eq!(ray.origin, Vec3::default());
+        assert_eq!(ray.direction, Vec3::default());
     }
 
     #[test]
@@ -133,6 +138,31 @@ mod tests {
                 x: 4.,
                 y: 5.,
                 z: 6.,
+            }
+        );
+    }
+
+    #[test]
+    fn parametric_ray() {
+        let ray = Ray::new(
+            Vec3 {
+                x: 1.,
+                y: 2.,
+                z: 3.,
+            },
+            Vec3 {
+                x: 1.,
+                y: 1.,
+                z: 1.,
+            },
+        );
+
+        assert_eq!(
+            ray.lerp(0.5),
+            Vec3 {
+                x: 1.5,
+                y: 2.5,
+                z: 3.5,
             }
         );
     }
