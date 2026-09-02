@@ -1,6 +1,6 @@
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 
-use std::fmt;
+use std::fmt::{self, Display};
 
 #[derive(Default)]
 pub struct Ray {
@@ -28,9 +28,14 @@ impl Ray {
         // f(t) = a + t * b
         self.origin + t * self.direction
     }
+
+    pub fn transform(&mut self, transformation: Mat4) {
+        self.origin = transformation.transform_point3(self.origin);
+        self.direction = transformation.transform_vector3(self.direction);
+    }
 }
 
-impl fmt::Display for Ray {
+impl Display for Ray {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -163,6 +168,62 @@ mod tests {
                 x: 1.5,
                 y: 2.5,
                 z: 3.5,
+            }
+        );
+    }
+
+    #[test]
+    fn transform_ray() {
+        let mut ray = Ray::new(
+            Vec3 {
+                x: 1.,
+                y: 2.,
+                z: 3.,
+            },
+            Vec3 {
+                x: 0.,
+                y: 0.,
+                z: -1.,
+            },
+        );
+
+        ray.transform(Mat4::from_translation(Vec3::new(10., 20., 30.)));
+
+        assert_eq!(
+            ray.origin,
+            Vec3 {
+                x: 11.,
+                y: 22.,
+                z: 33.,
+            }
+        );
+
+        assert_eq!(
+            ray.direction,
+            Vec3 {
+                x: 0.,
+                y: 0.,
+                z: -1.,
+            }
+        );
+
+        ray.transform(Mat4::from_scale(Vec3::new(2., 2., 2.)));
+
+        assert_eq!(
+            ray.origin,
+            Vec3 {
+                x: 22.,
+                y: 44.,
+                z: 66.,
+            }
+        );
+
+        assert_eq!(
+            ray.direction,
+            Vec3 {
+                x: 0.,
+                y: 0.,
+                z: -2.,
             }
         );
     }
