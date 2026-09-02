@@ -50,10 +50,44 @@ mod tests {
     use super::*;
 
     #[test]
-    fn create_new_ray() {
+    fn default_ray() {
         let ray = Ray::default();
         assert_eq!(ray.origin, Vec3::default());
         assert_eq!(ray.direction, Vec3::default());
+    }
+
+    #[test]
+    fn new_ray() {
+        let ray = Ray::new(
+            Vec3 {
+                x: 1.,
+                y: 2.,
+                z: 3.,
+            },
+            Vec3 {
+                x: 4.,
+                y: 5.,
+                z: 6.,
+            },
+        );
+
+        assert_eq!(
+            ray.origin,
+            Vec3 {
+                x: 1.,
+                y: 2.,
+                z: 3.,
+            }
+        );
+
+        assert_eq!(
+            ray.direction,
+            Vec3 {
+                x: 4.,
+                y: 5.,
+                z: 6.,
+            }
+        );
     }
 
     #[test]
