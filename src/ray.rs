@@ -17,11 +17,11 @@ impl Ray {
     }
 
     pub fn origin(&self) -> Vec3 {
-        self.origin.clone()
+        self.origin
     }
 
     pub fn direction(&self) -> Vec3 {
-        self.direction.clone()
+        self.direction
     }
 
     pub fn lerp(&self, t: f32) -> Vec3 {
