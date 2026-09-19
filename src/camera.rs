@@ -64,10 +64,68 @@ impl Camera {
     }
 
     pub fn screen_to_ray(&self, s: f32, t: f32) -> Ray {
-        let mut direction = self.viewport_bottom_left;
+        let mut direction = self.viewport_bottom_left - self.origin;
         direction += s * self.right();
         direction += t * self.up();
 
         Ray::new(self.origin, direction)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_vec3_near(actual: Vec3, expected: Vec3) {
+        let epsilon = 1e-5;
+
+        assert!((actual.x - expected.x).abs() < epsilon);
+        assert!((actual.y - expected.y).abs() < epsilon);
+        assert!((actual.z - expected.z).abs() < epsilon);
+    }
+
+    #[test]
+    fn new_camera_builds_camera_basis() {
+        let camera = Camera::new(
+            Vec3::ZERO,
+            Vec3::new(0.0, 0.0, -1.0),
+            Vec3::Y,
+            16.0 / 9.0,
+            90.0,
+        );
+
+        assert_vec3_near(camera.forward(), Vec3::new(0.0, 0.0, -1.0));
+        assert_vec3_near(camera.right(), Vec3::X);
+        assert_vec3_near(camera.up(), Vec3::Y);
+        assert!((camera.viewport_height - 2.0).abs() < 1e-5);
+        assert!((camera.viewport_width - 32.0 / 9.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn screen_to_ray_starts_at_camera_origin() {
+        let origin = Vec3::new(2.0, 3.0, 4.0);
+        let camera = Camera::new(
+            origin,
+            origin + Vec3::new(0.0, 0.0, -1.0),
+            Vec3::Y,
+            2.0,
+            90.0,
+        );
+
+        let ray = camera.screen_to_ray(2.0, 1.0);
+
+        assert_vec3_near(ray.origin(), origin);
+        assert_vec3_near(ray.direction(), Vec3::new(0.0, 0.0, -1.0));
+    }
+
+    #[test]
+    fn screen_to_ray_uses_viewport_offsets() {
+        let camera = Camera::new(Vec3::ZERO, Vec3::new(0.0, 0.0, -1.0), Vec3::Y, 2.0, 90.0);
+
+        let bottom_left = camera.screen_to_ray(0.0, 0.0);
+        let top_right = camera.screen_to_ray(4.0, 2.0);
+
+        assert_vec3_near(bottom_left.direction(), Vec3::new(-2.0, -1.0, -1.0));
+        assert_vec3_near(top_right.direction(), Vec3::new(2.0, 1.0, -1.0));
     }
 }

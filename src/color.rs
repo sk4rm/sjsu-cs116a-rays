@@ -30,3 +30,47 @@ impl From<Color> for image::Rgba<u8> {
         ])
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_clamps_each_component() {
+        let color = Color::new(-0.5, 0.25, 1.5, 2.0);
+
+        assert_eq!(color.r, 0.0);
+        assert_eq!(color.g, 0.25);
+        assert_eq!(color.b, 1.0);
+        assert_eq!(color.a, 1.0);
+    }
+
+    #[test]
+    fn black_is_opaque_black() {
+        assert_eq!(Color::BLACK.r, 0.0);
+        assert_eq!(Color::BLACK.g, 0.0);
+        assert_eq!(Color::BLACK.b, 0.0);
+        assert_eq!(Color::BLACK.a, 1.0);
+    }
+
+    #[test]
+    fn converts_color_to_rounded_eight_bit_rgba() {
+        let color = Color::new(0.0, 0.5, 1.0, 0.25);
+        let rgba: image::Rgba<u8> = color.into();
+
+        assert_eq!(rgba, image::Rgba([0, 128, 255, 64]));
+    }
+
+    #[test]
+    fn rgba_conversion_clamps_public_component_values() {
+        let color = Color {
+            r: -1.0,
+            g: 2.0,
+            b: 0.5,
+            a: 1.5,
+        };
+        let rgba: image::Rgba<u8> = color.into();
+
+        assert_eq!(rgba, image::Rgba([0, 255, 128, 255]));
+    }
+}

@@ -40,3 +40,72 @@ impl Film {
         image.save(path)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_color_components(color: Color, r: f32, g: f32, b: f32, a: f32) {
+        assert_eq!(color.r, r);
+        assert_eq!(color.g, g);
+        assert_eq!(color.b, b);
+        assert_eq!(color.a, a);
+    }
+
+    #[test]
+    fn new_film_fills_pixels_with_black() {
+        let film = Film::new(3, 2);
+
+        assert_eq!(film.width, 3);
+        assert_eq!(film.height, 2);
+        assert_eq!(film.pixels.len(), 6);
+        for pixel in film.pixels {
+            assert_color_components(pixel, 0.0, 0.0, 0.0, 1.0);
+        }
+    }
+
+    #[test]
+    fn aspect_ratio_uses_film_dimensions() {
+        let film = Film::new(16, 9);
+
+        assert!((film.aspect_ratio() - 16.0 / 9.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn set_pixel_color_uses_row_major_coordinates() {
+        let mut film = Film::new(3, 2);
+        let first = Color::new(1.0, 0.0, 0.0, 1.0);
+        let middle = Color::new(0.0, 1.0, 0.0, 1.0);
+        let last = Color::new(0.0, 0.0, 1.0, 1.0);
+
+        film.set_pixel_color(0, 0, first);
+        film.set_pixel_color(1, 1, middle);
+        film.set_pixel_color(2, 1, last);
+
+        assert_color_components(film.pixels[0], 1.0, 0.0, 0.0, 1.0);
+        assert_color_components(film.pixels[4], 0.0, 1.0, 0.0, 1.0);
+        assert_color_components(film.pixels[5], 0.0, 0.0, 1.0, 1.0);
+    }
+
+    #[test]
+    fn save_to_image_writes_rgba_pixels() {
+        let mut film = Film::new(2, 1);
+        film.set_pixel_color(0, 0, Color::new(1.0, 0.5, 0.0, 0.25));
+
+        let path = std::env::temp_dir().join(format!(
+            "rays-film-test-{}-{}.png",
+            std::process::id(),
+            "rgba"
+        ));
+        let path_string = path.to_string_lossy().into_owned();
+
+        film.save_to_image(&path_string).unwrap();
+
+        let saved = image::open(&path).unwrap().to_rgba8();
+        assert_eq!(saved.dimensions(), (2, 1));
+        assert_eq!(*saved.get_pixel(0, 0), image::Rgba([255, 128, 0, 64]));
+        assert_eq!(*saved.get_pixel(1, 0), image::Rgba([0, 0, 0, 255]));
+
+        std::fs::remove_file(path).unwrap();
+    }
+}

@@ -261,4 +261,29 @@ mod tests {
             }
         );
     }
+
+    #[test]
+    fn rotate_ray_transforms_origin_and_direction() {
+        let mut ray = Ray::new(
+            Vec3 {
+                x: 1.,
+                y: 0.,
+                z: 0.,
+            },
+            Vec3 {
+                x: 0.,
+                y: 1.,
+                z: 0.,
+            },
+        );
+
+        ray.transform(Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2));
+
+        assert!((ray.origin.x - 0.).abs() < 1e-5);
+        assert!((ray.origin.y - 1.).abs() < 1e-5);
+        assert!((ray.origin.z - 0.).abs() < 1e-5);
+        assert!((ray.direction.x + 1.).abs() < 1e-5);
+        assert!((ray.direction.y - 0.).abs() < 1e-5);
+        assert!((ray.direction.z - 0.).abs() < 1e-5);
+    }
 }
