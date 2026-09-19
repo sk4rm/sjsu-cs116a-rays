@@ -4,31 +4,34 @@ use crate::{camera::Camera, color::Color, film::Film, sphere::Sphere};
 
 pub fn render() {
     let mut film = Film::new(1024, 768);
+    let camera = Camera::new(
+        Vec3::new(10.0, -10.0, 0.0),
+        Vec3::new(0.0, 0.0, -7.0),
+        Vec3::Y,
+        film.aspect_ratio(),
+        60.0,
+    );
 
-    let camera = Camera::new(Vec3::ZERO, -Vec3::Z, Vec3::Y, film.aspect_ratio(), 60.0);
+    let mut spheres = Vec::<Sphere>::new();
+    for i in vec![-5, 0, 5] {
+        for j in vec![-5, 0, 5] {
+            for k in [-10, -7, -5] {
+                let sphere = Sphere {
+                    center: Vec3::new(i as f32, j as f32, k as f32),
+                    radius: 1.0,
+                    color: if let -10 = k {
+                        Color::OIL_1
+                    } else if let -7 = k {
+                        Color::OIL_2
+                    } else {
+                        Color::OIL_3
+                    },
+                };
 
-    let spheres = vec![
-        Sphere {
-            center: -Vec3::Z * 10.0,
-            radius: 1.0,
-            color: Color::OIL_1,
-        },
-        Sphere {
-            center: Vec3::new(-3.0, 3.0, -10.0),
-            radius: 1.0,
-            color: Color::OIL_2,
-        },
-        Sphere {
-            center: Vec3::new(1.0, -2.0, -5.0),
-            radius: 1.0,
-            color: Color::OIL_3,
-        },
-        Sphere {
-            center: Vec3::new(2.0, 1.0, -7.0),
-            radius: 1.0,
-            color: Color::OIL_4,
-        },
-    ];
+                spheres.push(sphere);
+            }
+        }
+    }
 
     let background_color = Color::OIL_6;
 
