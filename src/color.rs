@@ -8,11 +8,21 @@ pub struct Color {
 
 impl Color {
     pub const BLACK: Self = Self::new(0.0, 0.0, 0.0, 1.0);
-    pub const SOFT_PEARL_BLUSH: Self = Self::new(255.0 / 255.0, 234.0 / 255.0, 255.0 / 255.0, 1.0);
-    pub const ETHEREAL_LILAC: Self = Self::new(247.0 / 255.0, 232.0 / 255.0, 255.0 / 255.0, 1.0);
-    pub const PERIWINKLE_GLOW: Self = Self::new(208.0 / 255.0, 215.0 / 255.0, 255.0 / 255.0, 1.0);
-    pub const LUMINOUS_MINT: Self = Self::new(195.0 / 255.0, 240.0 / 255.0, 255.0 / 255.0, 1.0);
-    pub const VIBRANT_ACCENT: Self = Self::new(31.0 / 255.0, 42.0 / 255.0, 255.0 / 255.0, 1.0);
+    pub const OIL_1: Self = Self::from_rgb_hex(0xfbf5ef);
+    pub const OIL_2: Self = Self::from_rgb_hex(0xf2d3ab);
+    pub const OIL_3: Self = Self::from_rgb_hex(0xc69fa5);
+    pub const OIL_4: Self = Self::from_rgb_hex(0x8b6d9c);
+    pub const OIL_5: Self = Self::from_rgb_hex(0x494d7e);
+    pub const OIL_6: Self = Self::from_rgb_hex(0x272744);
+
+    pub const fn from_rgb_hex(hex: u32) -> Self {
+        Self::new(
+            ((hex >> 16) & 0xff) as f32 / 255.0,
+            ((hex >> 8) & 0xff) as f32 / 255.0,
+            (hex & 0xff) as f32 / 255.0,
+            1.0,
+        )
+    }
 
     pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Self {
         Self {
@@ -33,6 +43,12 @@ impl From<Color> for image::Rgba<u8> {
             (value.b.clamp(0.0, 1.0) * u8::MAX as f32).round() as u8,
             (value.a.clamp(0.0, 1.0) * u8::MAX as f32).round() as u8,
         ])
+    }
+}
+
+impl From<u32> for Color {
+    fn from(hex: u32) -> Self {
+        Self::from_rgb_hex(hex)
     }
 }
 
