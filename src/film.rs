@@ -1,5 +1,6 @@
 use crate::color::Color;
 
+#[derive(Debug)]
 pub struct Film {
     width: u32,
     height: u32,
@@ -51,9 +52,10 @@ impl Film {
     }
 
     pub fn pixel_to_st(&self, x: u32, y: u32) -> (f32, f32) {
+        // Sample pixel centers and convert image-down Y to viewport-up T.
         (
-            (x as f32) / (self.width as f32),
-            (y as f32) / (self.height as f32),
+            (x as f32 + 0.5) / self.width as f32,
+            1.0 - (y as f32 + 0.5) / self.height as f32,
         )
     }
 
@@ -63,12 +65,6 @@ impl Film {
         offset += x as usize;
 
         offset
-    }
-}
-
-impl Default for Film {
-    fn default() -> Self {
-        Self::new(1024, 768)
     }
 }
 
@@ -100,6 +96,14 @@ mod tests {
         let film = Film::new(16, 9);
 
         assert!((film.aspect_ratio() - 16.0 / 9.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn pixel_coordinates_sample_centers_with_upward_t() {
+        let film = Film::new(4, 2);
+        assert_eq!(film.pixel_to_st(0, 0), (0.125, 0.75));
+        assert_eq!(film.pixel_to_st(3, 1), (0.875, 0.25));
+        assert_eq!(Film::new(3, 3).pixel_to_st(1, 1), (0.5, 0.5));
     }
 
     #[test]

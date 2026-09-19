@@ -2,6 +2,7 @@ use glam::Vec3;
 
 use crate::ray::Ray;
 
+#[derive(Debug)]
 pub struct Camera {
     origin: Vec3,
 
@@ -65,8 +66,8 @@ impl Camera {
 
     pub fn screen_to_ray(&self, s: f32, t: f32) -> Ray {
         let mut direction = self.viewport_bottom_left - self.origin;
-        direction += s * self.right();
-        direction += t * self.up();
+        direction += s * self.viewport_width * self.right();
+        direction += t * self.viewport_height * self.up();
 
         Ray::new(self.origin, direction)
     }
@@ -112,7 +113,7 @@ mod tests {
             90.0,
         );
 
-        let ray = camera.screen_to_ray(2.0, 1.0);
+        let ray = camera.screen_to_ray(0.5, 0.5);
 
         assert_vec3_near(ray.origin(), origin);
         assert_vec3_near(ray.direction(), Vec3::new(0.0, 0.0, -1.0));
@@ -123,9 +124,24 @@ mod tests {
         let camera = Camera::new(Vec3::ZERO, Vec3::new(0.0, 0.0, -1.0), Vec3::Y, 2.0, 90.0);
 
         let bottom_left = camera.screen_to_ray(0.0, 0.0);
-        let top_right = camera.screen_to_ray(4.0, 2.0);
+        let top_right = camera.screen_to_ray(1.0, 1.0);
 
         assert_vec3_near(bottom_left.direction(), Vec3::new(-2.0, -1.0, -1.0));
         assert_vec3_near(top_right.direction(), Vec3::new(2.0, 1.0, -1.0));
+    }
+
+    #[test]
+    fn center_ray_points_at_target_across_fovs_and_aspect_ratios() {
+        let origin = Vec3::new(2.0, 3.0, 4.0);
+        let target = Vec3::new(-1.0, 1.0, -5.0);
+        for fov in [35.0, 45.0, 55.0, 60.0, 65.0, 70.0] {
+            for aspect_ratio in [1.0, 4.0 / 3.0, 16.0 / 9.0] {
+                let camera = Camera::new(origin, target, Vec3::Y, aspect_ratio, fov);
+                assert_vec3_near(
+                    camera.screen_to_ray(0.5, 0.5).direction().normalize(),
+                    (target - origin).normalize(),
+                );
+            }
+        }
     }
 }

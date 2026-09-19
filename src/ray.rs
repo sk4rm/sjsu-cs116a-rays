@@ -2,7 +2,7 @@ use glam::{Mat4, Vec3};
 
 use std::fmt::{self, Display};
 
-#[derive(Default)]
+#[derive(Copy, Clone, Default, Debug)]
 pub struct Ray {
     origin: Vec3,
     direction: Vec3,

@@ -1,4 +1,4 @@
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Color {
     pub r: f32,
     pub g: f32,
@@ -8,6 +8,8 @@ pub struct Color {
 
 impl Color {
     pub const BLACK: Self = Self::new(0.0, 0.0, 0.0, 1.0);
+
+    // Color palette from https://lospec.com/palette-list/oil-6
     pub const OIL_1: Self = Self::from_rgb_hex(0xfbf5ef);
     pub const OIL_2: Self = Self::from_rgb_hex(0xf2d3ab);
     pub const OIL_3: Self = Self::from_rgb_hex(0xc69fa5);

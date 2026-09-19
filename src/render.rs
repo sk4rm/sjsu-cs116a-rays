@@ -1,9 +1,9 @@
 use glam::Vec3;
 
-use crate::{camera::Camera, color::Color, film::Film, ray::Ray, sphere::Sphere};
+use crate::{camera::Camera, color::Color, film::Film, sphere::Sphere};
 
 pub fn render() {
-    let mut film = Film::default();
+    let mut film = Film::new(1024, 768);
 
     let camera = Camera::new(Vec3::ZERO, -Vec3::Z, Vec3::Y, film.aspect_ratio(), 60.0);
 
@@ -42,15 +42,9 @@ pub fn render() {
 
             for sphere in &spheres {
                 // Sphere::hit currently consumes the Ray, so recreate it per test.
-                if let Some(hit) =
-                    sphere.hit(Ray::new(ray.origin(), ray.direction()), 0.001, closest_t)
-                {
+                if let Some(hit) = sphere.hit(ray, 0.001, closest_t) {
                     closest_t = hit.t;
                     pixel_color = sphere.color;
-
-                    // Available for shading:
-                    // hit.p
-                    // hit.normal
                 }
             }
 
