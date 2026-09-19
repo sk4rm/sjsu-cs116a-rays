@@ -8,6 +8,11 @@ pub struct Color {
 
 impl Color {
     pub const BLACK: Self = Self::new(0.0, 0.0, 0.0, 1.0);
+    pub const SOFT_PEARL_BLUSH: Self = Self::new(255.0 / 255.0, 234.0 / 255.0, 255.0 / 255.0, 1.0);
+    pub const ETHEREAL_LILAC: Self = Self::new(247.0 / 255.0, 232.0 / 255.0, 255.0 / 255.0, 1.0);
+    pub const PERIWINKLE_GLOW: Self = Self::new(208.0 / 255.0, 215.0 / 255.0, 255.0 / 255.0, 1.0);
+    pub const LUMINOUS_MINT: Self = Self::new(195.0 / 255.0, 240.0 / 255.0, 255.0 / 255.0, 1.0);
+    pub const VIBRANT_ACCENT: Self = Self::new(31.0 / 255.0, 42.0 / 255.0, 255.0 / 255.0, 1.0);
 
     pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Self {
         Self {

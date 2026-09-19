@@ -3,8 +3,9 @@ mod color;
 mod film;
 mod hit;
 mod ray;
+mod render;
 mod sphere;
 
 fn main() {
-    println!("Hello, world!");
+    render::render();
 }

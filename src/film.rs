@@ -18,15 +18,25 @@ impl Film {
         }
     }
 
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+
     pub fn aspect_ratio(&self) -> f32 {
         self.width as f32 / self.height as f32
     }
 
-    pub fn set_pixel_color(&mut self, x: u32, y: u32, color: Color) {
-        let mut offset: usize;
-        offset = (y as usize) * (self.width as usize);
-        offset += x as usize;
+    pub fn get_pixel_color(&self, x: u32, y: u32) -> Color {
+        let offset = self.pixel_to_offset(x, y);
+        self.pixels[offset]
+    }
 
+    pub fn set_pixel_color(&mut self, x: u32, y: u32, color: Color) {
+        let offset = self.pixel_to_offset(x, y);
         self.pixels[offset] = color;
     }
 
@@ -38,6 +48,27 @@ impl Film {
         }
 
         image.save(path)
+    }
+
+    pub fn pixel_to_st(&self, x: u32, y: u32) -> (f32, f32) {
+        (
+            (x as f32) / (self.width as f32),
+            (y as f32) / (self.height as f32),
+        )
+    }
+
+    fn pixel_to_offset(&self, x: u32, y: u32) -> usize {
+        let mut offset: usize;
+        offset = (y as usize) * (self.width as usize);
+        offset += x as usize;
+
+        offset
+    }
+}
+
+impl Default for Film {
+    fn default() -> Self {
+        Self::new(1024, 768)
     }
 }
 

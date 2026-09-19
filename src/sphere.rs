@@ -3,9 +3,9 @@ use glam::Vec3;
 use crate::{color::Color, hit::Hit, ray::Ray};
 
 pub struct Sphere {
-    center: Vec3,
-    radius: f32,
-    color: Color,
+    pub center: Vec3,
+    pub radius: f32,
+    pub color: Color,
 }
 
 impl Sphere {

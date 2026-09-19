@@ -72,6 +72,12 @@ impl Camera {
     }
 }
 
+impl Default for Camera {
+    fn default() -> Self {
+        Self::new(Vec3::ZERO, -Vec3::Z, Vec3::Y, 16.0 / 9.0, 60.0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
