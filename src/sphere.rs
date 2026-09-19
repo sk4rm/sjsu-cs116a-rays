@@ -1,13 +1,40 @@
 use glam::Vec3;
 
+use crate::{color::Color, hit::Hit, ray::Ray};
+
 pub struct Sphere {
+    center: Vec3,
     radius: f32,
-    position: Vec3,
-    color: (),
+    color: Color,
 }
 
 impl Sphere {
-    pub fn ray_intersect() {
-        todo!()
+    pub fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
+        let ec = ray.origin() - self.center;
+        let a = ray.direction().dot(ray.direction()); // A
+        let b = 2.0 * ray.direction().dot(ec); // B
+        let c = ec.dot(ec) - self.radius * self.radius; // C
+        let disc = b * b - 4.0 * a * c;
+
+        if disc < 0.0 {
+            return None; // the ray misses
+        }
+
+        let sq = disc.sqrt();
+
+        let mut t = (-b - sq) / (2.0 * a); // near root first
+
+        if t < t_min || t > t_max {
+            t = (-b + sq) / (2.0 * a); // ...else the far root
+
+            if t < t_min || t > t_max {
+                return None;
+            }
+        }
+
+        let p = ray.origin() + t * ray.direction();
+        let normal = (p - self.center) / self.radius;
+
+        Some(Hit { t, p, normal })
     }
 }
