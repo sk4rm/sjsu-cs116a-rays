@@ -1,3 +1,5 @@
+use glam::{Vec3, Vec4};
+
 #[derive(Clone, Copy, Debug)]
 pub struct Color {
     pub r: f32,
@@ -51,6 +53,28 @@ impl From<Color> for image::Rgba<u8> {
 impl From<u32> for Color {
     fn from(hex: u32) -> Self {
         Self::from_rgb_hex(hex)
+    }
+}
+
+impl From<Vec3> for Color {
+    fn from(value: Vec3) -> Self {
+        Self::new(
+            value.x.clamp(0.0, 1.0),
+            value.y.clamp(0.0, 1.0),
+            value.z.clamp(0.0, 1.0),
+            1.0,
+        )
+    }
+}
+
+impl From<Vec4> for Color {
+    fn from(value: Vec4) -> Self {
+        Self::new(
+            value.x.clamp(0.0, 1.0),
+            value.y.clamp(0.0, 1.0),
+            value.z.clamp(0.0, 1.0),
+            value.w.clamp(0.0, 1.0),
+        )
     }
 }
 
