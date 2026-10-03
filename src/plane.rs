@@ -1,11 +1,11 @@
 use glam::Vec3;
 
-use crate::{color::Color, hit::Hit, ray::Ray};
+use crate::{hit::Hit, material::Material, ray::Ray};
 
 pub struct Plane {
     pub point: Vec3,
     pub normal: Vec3,
-    pub color: Color,
+    pub material: Material,
 }
 
 impl Plane {
@@ -29,7 +29,7 @@ impl Plane {
 
         Some(Hit {
             t: t,
-            p: ray.lerp(t),
+            point: ray.lerp(t),
             normal: n,
         })
     }

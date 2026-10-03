@@ -29,6 +29,11 @@ impl Camera {
         vertical_fov_degrees: f32,
     ) -> Self {
         let w = (origin - target).normalize(); // Camera back.
+        assert!(
+            up.cross(w).length_squared() > 1e-8,
+            "camera up vector must not be parallel to view direction"
+        );
+
         let u = up.cross(w).normalize(); // Camera right.
         let v = w.cross(u); // Camera up.
 

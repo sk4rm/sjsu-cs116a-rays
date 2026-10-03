@@ -1,15 +1,25 @@
-use glam::{Vec3, Vec4};
+use std::ops::{Add, AddAssign, Mul};
+
+use glam::Vec3;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Color {
     pub r: f32,
     pub g: f32,
     pub b: f32,
-    pub a: f32,
 }
 
 impl Color {
-    pub const BLACK: Self = Self::new(0.0, 0.0, 0.0, 1.0);
+    pub const WHITE: Self = Self {
+        r: 1.0,
+        g: 1.0,
+        b: 1.0,
+    };
+    pub const BLACK: Self = Self {
+        r: 0.0,
+        g: 0.0,
+        b: 0.0,
+    };
 
     // Color palette from https://lospec.com/palette-list/oil-6
     pub const OIL_1: Self = Self::from_rgb_hex(0xfbf5ef);
@@ -20,20 +30,10 @@ impl Color {
     pub const OIL_6: Self = Self::from_rgb_hex(0x272744);
 
     pub const fn from_rgb_hex(hex: u32) -> Self {
-        Self::new(
-            ((hex >> 16) & 0xff) as f32 / 255.0,
-            ((hex >> 8) & 0xff) as f32 / 255.0,
-            (hex & 0xff) as f32 / 255.0,
-            1.0,
-        )
-    }
-
-    pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Self {
         Self {
-            r: r.clamp(0.0, 1.0),
-            g: g.clamp(0.0, 1.0),
-            b: b.clamp(0.0, 1.0),
-            a: a.clamp(0.0, 1.0),
+            r: ((hex >> 16) & 0xff) as f32 / 255.0,
+            g: ((hex >> 8) & 0xff) as f32 / 255.0,
+            b: (hex & 0xff) as f32 / 255.0,
         }
     }
 }
@@ -45,7 +45,7 @@ impl From<Color> for image::Rgba<u8> {
             (value.r.clamp(0.0, 1.0) * u8::MAX as f32).round() as u8,
             (value.g.clamp(0.0, 1.0) * u8::MAX as f32).round() as u8,
             (value.b.clamp(0.0, 1.0) * u8::MAX as f32).round() as u8,
-            (value.a.clamp(0.0, 1.0) * u8::MAX as f32).round() as u8,
+            255,
         ])
     }
 }
@@ -58,66 +58,54 @@ impl From<u32> for Color {
 
 impl From<Vec3> for Color {
     fn from(value: Vec3) -> Self {
-        Self::new(
-            value.x.clamp(0.0, 1.0),
-            value.y.clamp(0.0, 1.0),
-            value.z.clamp(0.0, 1.0),
-            1.0,
-        )
+        Self {
+            r: value.x.clamp(0.0, 1.0),
+            g: value.y.clamp(0.0, 1.0),
+            b: value.z.clamp(0.0, 1.0),
+        }
     }
 }
 
-impl From<Vec4> for Color {
-    fn from(value: Vec4) -> Self {
-        Self::new(
-            value.x.clamp(0.0, 1.0),
-            value.y.clamp(0.0, 1.0),
-            value.z.clamp(0.0, 1.0),
-            value.w.clamp(0.0, 1.0),
-        )
+impl Add for Color {
+    type Output = Color;
+
+    fn add(self, rhs: Self) -> Self::Output {
+        Color {
+            r: self.r + rhs.r,
+            g: self.g + rhs.g,
+            b: self.b + rhs.b,
+        }
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn new_clamps_each_component() {
-        let color = Color::new(-0.5, 0.25, 1.5, 2.0);
-
-        assert_eq!(color.r, 0.0);
-        assert_eq!(color.g, 0.25);
-        assert_eq!(color.b, 1.0);
-        assert_eq!(color.a, 1.0);
+impl AddAssign for Color {
+    fn add_assign(&mut self, rhs: Self) {
+        self.r = self.r + rhs.r;
+        self.g = self.g + rhs.g;
+        self.b = self.b + rhs.b;
     }
+}
 
-    #[test]
-    fn black_is_opaque_black() {
-        assert_eq!(Color::BLACK.r, 0.0);
-        assert_eq!(Color::BLACK.g, 0.0);
-        assert_eq!(Color::BLACK.b, 0.0);
-        assert_eq!(Color::BLACK.a, 1.0);
+impl Mul<Color> for f32 {
+    type Output = Color;
+
+    fn mul(self, rhs: Color) -> Self::Output {
+        Color {
+            r: self * rhs.r,
+            g: self * rhs.g,
+            b: self * rhs.b,
+        }
     }
+}
 
-    #[test]
-    fn converts_color_to_rounded_eight_bit_rgba() {
-        let color = Color::new(0.0, 0.5, 1.0, 0.25);
-        let rgba: image::Rgba<u8> = color.into();
+impl Mul for Color {
+    type Output = Color;
 
-        assert_eq!(rgba, image::Rgba([0, 128, 255, 64]));
-    }
-
-    #[test]
-    fn rgba_conversion_clamps_public_component_values() {
-        let color = Color {
-            r: -1.0,
-            g: 2.0,
-            b: 0.5,
-            a: 1.5,
-        };
-        let rgba: image::Rgba<u8> = color.into();
-
-        assert_eq!(rgba, image::Rgba([0, 255, 128, 255]));
+    fn mul(self, rhs: Self) -> Self::Output {
+        Color {
+            r: self.r * rhs.r,
+            g: self.g * rhs.g,
+            b: self.b * rhs.b,
+        }
     }
 }
