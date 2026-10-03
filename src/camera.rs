@@ -64,6 +64,10 @@ impl Camera {
         self.v
     }
 
+    pub fn origin(&self) -> Vec3 {
+        self.origin
+    }
+
     pub fn screen_to_ray(&self, s: f32, t: f32) -> Ray {
         let mut direction = self.viewport_bottom_left - self.origin;
         direction += s * self.viewport_width * self.right();

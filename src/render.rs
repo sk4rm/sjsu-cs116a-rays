@@ -1,16 +1,20 @@
-use glam::Vec3;
+use glam::{Vec3, vec3};
 
-use crate::{camera::Camera, color::Color, film::Film, sphere::Sphere};
+use crate::{camera::Camera, color::Color, film::Film, plane::Plane, sphere::Sphere};
 
 pub fn render() {
     let mut film = Film::new(1024, 768);
+    let background_color = Color::OIL_6;
+
     let camera = Camera::new(
-        Vec3::new(10.0, -10.0, 0.0),
-        Vec3::new(0.0, 0.0, -7.0),
+        vec3(10.0, -10.0, 0.0),
+        vec3(0.0, 0.0, -7.0),
         Vec3::Y,
         film.aspect_ratio(),
         60.0,
     );
+    let near_clip = 0.001;
+    let far_clip = f32::INFINITY;
 
     let mut spheres = Vec::<Sphere>::new();
     for i in vec![-5, 0, 5] {
@@ -33,19 +37,28 @@ pub fn render() {
         }
     }
 
-    let background_color = Color::OIL_6;
+    let plane = Plane {
+        point: camera.origin() + camera.forward() * 10.0,
+        normal: -camera.forward(),
+        color: Color::BLACK,
+    };
 
     for y in 0..film.height() {
         for x in 0..film.width() {
             let (s, t) = film.pixel_to_st(x, y);
             let ray = camera.screen_to_ray(s, t);
 
-            let mut closest_t = f32::INFINITY;
+            let mut closest_t = far_clip;
             let mut pixel_color = background_color;
+
+            if let Some(hit) = plane.hit(ray, near_clip, closest_t) {
+                closest_t = hit.t;
+                pixel_color = plane.color;
+            }
 
             for sphere in &spheres {
                 // Sphere::hit currently consumes the Ray, so recreate it per test.
-                if let Some(hit) = sphere.hit(ray, 0.001, closest_t) {
+                if let Some(hit) = sphere.hit(ray, near_clip, closest_t) {
                     closest_t = hit.t;
                     pixel_color = sphere.color;
                 }
