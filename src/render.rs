@@ -1,8 +1,8 @@
 use glam::{Vec3, vec3};
 
 use crate::{
-    camera::Camera, color::Color, film::Film, light::Light, material::Material, plane::Plane,
-    sphere::Sphere,
+    camera::Camera, color::Color, film::Film, hit::Shape, light::Light, material::Material,
+    plane::Plane, sphere::Sphere,
 };
 
 pub fn render() {
@@ -19,7 +19,8 @@ pub fn render() {
     let near_clip = 0.001;
     let far_clip = 1000.0;
 
-    let mut spheres = Vec::<Sphere>::new();
+    let mut shapes: Vec<Box<dyn Shape>> = Vec::new();
+
     for i in vec![-5, 0, 5] {
         for j in vec![-5, 0, 5] {
             for k in [-5, 0, 5] {
@@ -45,8 +46,7 @@ pub fn render() {
                         metallic: 0.0,
                     },
                 };
-
-                spheres.push(sphere);
+                shapes.push(Box::new(sphere));
             }
         }
     }
@@ -61,6 +61,7 @@ pub fn render() {
             metallic: 0.0,
         },
     };
+    shapes.push(Box::new(plane));
 
     let lights = vec![
         Light {
@@ -83,17 +84,11 @@ pub fn render() {
             let mut closest_t = far_clip;
             let mut pixel_color = background_color;
 
-            if let Some(hit) = plane.hit(ray, near_clip, closest_t) {
-                closest_t = hit.t;
-                pixel_color = shade_pixel(hit.point, hit.normal, plane.material, &lights, &camera);
-            }
-
-            for sphere in &spheres {
-                // Sphere::hit currently consumes the Ray, so recreate it per test.
-                if let Some(hit) = sphere.hit(ray, near_clip, closest_t) {
+            for shape in &shapes {
+                if let Some(hit) = shape.hit(ray, near_clip, closest_t) {
                     closest_t = hit.t;
                     pixel_color =
-                        shade_pixel(hit.point, hit.normal, sphere.material, &lights, &camera);
+                        shade_pixel(hit.point, hit.normal, hit.material, &lights, &camera);
                 }
             }
 
@@ -119,6 +114,8 @@ pub fn shade_pixel(
     color = 1.0 * Color::OIL_6;
 
     for light in lights {
+        // TODO: Shadows.
+
         let light_coefficient = light.intensity * light.color;
 
         // Lambertian diffuse shading.
@@ -126,7 +123,7 @@ pub fn shade_pixel(
         let diffuse_factor = normal.dot(light_direction).max(0.0);
         color += diffuse_factor * material.diffuse * light_coefficient;
 
-        // TODO: Blinn-Phong specular shading.
+        // Blinn-Phong specular shading.
         let view_direction = (camera.origin() - point).normalize();
         let half_direction = (view_direction + light_direction).normalize();
         let specular_factor = normal
@@ -134,8 +131,6 @@ pub fn shade_pixel(
             .max(0.0)
             .powf(material.phong_exponent);
         color += specular_factor * material.specular * light_coefficient;
-
-        // TODO: Shadows.
     }
 
     color

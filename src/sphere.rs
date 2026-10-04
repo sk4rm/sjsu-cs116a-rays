@@ -1,6 +1,10 @@
 use glam::Vec3;
 
-use crate::{hit::Hit, material::Material, ray::Ray};
+use crate::{
+    hit::{Hit, Shape},
+    material::Material,
+    ray::Ray,
+};
 
 pub struct Sphere {
     pub center: Vec3,
@@ -8,8 +12,8 @@ pub struct Sphere {
     pub material: Material,
 }
 
-impl Sphere {
-    pub fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
+impl Shape for Sphere {
+    fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
         let ec = ray.origin() - self.center;
         let a = ray.direction().dot(ray.direction()); // A
         let b = 2.0 * ray.direction().dot(ec); // B
@@ -35,6 +39,11 @@ impl Sphere {
         let point = ray.origin() + t * ray.direction();
         let normal = (point - self.center) / self.radius;
 
-        Some(Hit { t, point, normal })
+        Some(Hit {
+            t,
+            point,
+            normal,
+            material: self.material,
+        })
     }
 }

@@ -1,6 +1,10 @@
 use glam::Vec3;
 
-use crate::{hit::Hit, material::Material, ray::Ray};
+use crate::{
+    hit::{Hit, Shape},
+    material::Material,
+    ray::Ray,
+};
 
 pub struct Plane {
     pub point: Vec3,
@@ -10,8 +14,10 @@ pub struct Plane {
 
 impl Plane {
     const EPSILON: f32 = 0.001;
+}
 
-    pub fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
+impl Shape for Plane {
+    fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
         let dn = ray.direction().dot(self.normal);
         if dn.abs() < Plane::EPSILON {
             return None;
@@ -28,9 +34,10 @@ impl Plane {
         let n = if dn < 0.0 { self.normal } else { -self.normal };
 
         Some(Hit {
-            t: t,
+            t,
             point: ray.lerp(t),
             normal: n,
+            material: self.material,
         })
     }
 }
