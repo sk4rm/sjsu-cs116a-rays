@@ -4,10 +4,10 @@ use crate::{
     camera::Camera,
     color::Color,
     film::Film,
-    hit::{Hit, Shape},
     light::Light,
     material::Material,
     plane::Plane,
+    shape::{Hit, Shape},
     sphere::Sphere,
 };
 

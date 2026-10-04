@@ -1,9 +1,9 @@
 use glam::Vec3;
 
 use crate::{
-    hit::{Hit, Shape},
     material::Material,
     ray::Ray,
+    shape::{Hit, Shape},
 };
 
 pub struct Plane {
