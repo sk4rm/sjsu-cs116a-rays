@@ -5,5 +5,4 @@ pub struct Material {
     pub diffuse: Color,
     pub specular: Color,
     pub phong_exponent: f32,
-    pub metallic: f32,
 }

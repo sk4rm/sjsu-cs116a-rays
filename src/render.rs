@@ -6,6 +6,7 @@ use crate::{
     film::Film,
     light::Light,
     material::Material,
+    ray::Ray,
     shapes::{Hit, Plane, Shape, Sphere},
 };
 
@@ -46,8 +47,7 @@ pub fn render() {
                         } else {
                             Color::OIL_3
                         },
-                        phong_exponent: 500.0,
-                        metallic: 0.0,
+                        phong_exponent: 50.0,
                     },
                 };
                 shapes.push(Box::new(sphere));
@@ -60,9 +60,8 @@ pub fn render() {
         normal: Vec3::Y,
         material: Material {
             diffuse: Color::OIL_1,
-            specular: vec3(0.0, 0.0, 0.0).into(),
+            specular: Color::BLACK,
             phong_exponent: 0.0,
-            metallic: 0.0,
         },
     };
     shapes.push(Box::new(plane));
@@ -91,7 +90,7 @@ pub fn render() {
             for shape in &shapes {
                 if let Some(hit) = shape.hit(ray, near_clip, closest_t) {
                     closest_t = hit.t;
-                    pixel_color = shade_pixel(hit, &lights, &camera);
+                    pixel_color = shade_pixel(hit, &lights, &camera, &shapes);
                 }
             }
 
@@ -104,19 +103,36 @@ pub fn render() {
     }
 }
 
-pub fn shade_pixel(hit: Hit, lights: &[Light], camera: &Camera) -> Color {
+pub fn shade_pixel(
+    hit: Hit,
+    lights: &[Light],
+    camera: &Camera,
+    shapes: &[Box<dyn Shape>],
+) -> Color {
+    const SHADOW_ACNE_EPSILON: f32 = 0.001;
+
     let mut color: Color;
 
-    // Add ambient color.
-    color = 1.0 * Color::OIL_6;
+    // Add ambient lighting.
+    color = 0.3 * hit.material.diffuse;
 
     for light in lights {
-        // TODO: Shadows.
-
         let light_coefficient = light.intensity * light.color;
+        let point_to_light = light.position - hit.point;
+        let light_distance = point_to_light.length();
+        let light_direction = point_to_light.normalize();
+
+        // Shadows.
+        let elevated_point = hit.point + SHADOW_ACNE_EPSILON * hit.normal;
+        let shadow_check = Ray::new(elevated_point, light_direction);
+        let is_blocked = shapes
+            .iter()
+            .any(|shape| shape.hit(shadow_check, 0.0, light_distance).is_some());
+        if is_blocked {
+            continue;
+        }
 
         // Lambertian diffuse shading.
-        let light_direction = (light.position - hit.point).normalize();
         let diffuse_factor = hit.normal.dot(light_direction).max(0.0);
         color += diffuse_factor * hit.material.diffuse * light_coefficient;
 
