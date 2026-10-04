@@ -6,9 +6,7 @@ use crate::{
     film::Film,
     light::Light,
     material::Material,
-    plane::Plane,
-    shape::{Hit, Shape},
-    sphere::Sphere,
+    shapes::{Hit, Plane, Shape, Sphere},
 };
 
 pub fn render() {

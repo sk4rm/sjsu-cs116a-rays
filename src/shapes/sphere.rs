@@ -3,7 +3,7 @@ use glam::Vec3;
 use crate::{
     material::Material,
     ray::Ray,
-    shape::{Hit, Shape},
+    shapes::{Hit, Shape},
 };
 
 pub struct Sphere {

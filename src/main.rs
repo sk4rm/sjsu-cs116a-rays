@@ -3,11 +3,9 @@ mod color;
 mod film;
 mod light;
 mod material;
-mod plane;
 mod ray;
 mod render;
-mod shape;
-mod sphere;
+mod shapes;
 
 fn main() {
     render::render();

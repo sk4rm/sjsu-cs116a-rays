@@ -1,3 +1,9 @@
+mod plane;
+mod sphere;
+
+pub use plane::Plane;
+pub use sphere::Sphere;
+
 use glam::Vec3;
 
 use crate::{material::Material, ray::Ray};
