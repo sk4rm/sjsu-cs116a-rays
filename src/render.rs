@@ -1,8 +1,14 @@
 use glam::{Vec3, vec3};
 
 use crate::{
-    camera::Camera, color::Color, film::Film, hit::Shape, light::Light, material::Material,
-    plane::Plane, sphere::Sphere,
+    camera::Camera,
+    color::Color,
+    film::Film,
+    hit::{Hit, Shape},
+    light::Light,
+    material::Material,
+    plane::Plane,
+    sphere::Sphere,
 };
 
 pub fn render() {
@@ -87,8 +93,7 @@ pub fn render() {
             for shape in &shapes {
                 if let Some(hit) = shape.hit(ray, near_clip, closest_t) {
                     closest_t = hit.t;
-                    pixel_color =
-                        shade_pixel(hit.point, hit.normal, hit.material, &lights, &camera);
+                    pixel_color = shade_pixel(hit, &lights, &camera);
                 }
             }
 
@@ -101,13 +106,7 @@ pub fn render() {
     }
 }
 
-pub fn shade_pixel(
-    point: Vec3,
-    normal: Vec3,
-    material: Material,
-    lights: &[Light],
-    camera: &Camera,
-) -> Color {
+pub fn shade_pixel(hit: Hit, lights: &[Light], camera: &Camera) -> Color {
     let mut color: Color;
 
     // Add ambient color.
@@ -119,18 +118,19 @@ pub fn shade_pixel(
         let light_coefficient = light.intensity * light.color;
 
         // Lambertian diffuse shading.
-        let light_direction = (light.position - point).normalize();
-        let diffuse_factor = normal.dot(light_direction).max(0.0);
-        color += diffuse_factor * material.diffuse * light_coefficient;
+        let light_direction = (light.position - hit.point).normalize();
+        let diffuse_factor = hit.normal.dot(light_direction).max(0.0);
+        color += diffuse_factor * hit.material.diffuse * light_coefficient;
 
         // Blinn-Phong specular shading.
-        let view_direction = (camera.origin() - point).normalize();
+        let view_direction = (camera.origin() - hit.point).normalize();
         let half_direction = (view_direction + light_direction).normalize();
-        let specular_factor = normal
+        let specular_factor = hit
+            .normal
             .dot(half_direction)
             .max(0.0)
-            .powf(material.phong_exponent);
-        color += specular_factor * material.specular * light_coefficient;
+            .powf(hit.material.phong_exponent);
+        color += specular_factor * hit.material.specular * light_coefficient;
     }
 
     color
