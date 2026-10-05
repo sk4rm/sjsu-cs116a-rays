@@ -34,19 +34,17 @@ impl Scene {
 
     pub fn render(&self, film: &mut Film) {
         let background_color = Color::OIL_6;
-        let near_clip = 0.001;
-        let far_clip = 1000.0;
 
         for y in 0..film.height() {
             for x in 0..film.width() {
                 let (s, t) = film.pixel_to_st(x, y);
                 let ray = self.camera.screen_to_ray(s, t);
 
-                let mut closest_t = far_clip;
+                let mut closest_t = self.camera.near_clip;
                 let mut closest_hit = None;
 
                 for shape in &self.shapes {
-                    if let Some(hit) = shape.hit(ray, near_clip, closest_t) {
+                    if let Some(hit) = shape.hit(ray, self.camera.far_clip, closest_t) {
                         closest_t = hit.t;
                         closest_hit = Some(hit);
                     }

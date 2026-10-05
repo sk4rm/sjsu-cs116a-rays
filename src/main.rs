@@ -28,6 +28,8 @@ fn main() {
         Vec3::Y,
         film.aspect_ratio(),
         40.0,
+        0.001,
+        1000.0,
     );
     let mut scene = Scene::new(camera);
 
