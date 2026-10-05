@@ -40,11 +40,11 @@ impl Scene {
                 let (s, t) = film.pixel_to_st(x, y);
                 let ray = self.camera.screen_to_ray(s, t);
 
-                let mut closest_t = self.camera.near_clip;
+                let mut closest_t = self.camera.far_clip;
                 let mut closest_hit = None;
 
                 for shape in &self.shapes {
-                    if let Some(hit) = shape.hit(ray, self.camera.far_clip, closest_t) {
+                    if let Some(hit) = shape.hit(ray, self.camera.near_clip, closest_t) {
                         closest_t = hit.t;
                         closest_hit = Some(hit);
                     }

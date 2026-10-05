@@ -19,6 +19,9 @@ mod ray;
 mod render;
 mod shapes;
 
+#[cfg(test)]
+mod tests;
+
 fn main() {
     let mut film = Film::new(1024, 768);
 
