@@ -3,7 +3,7 @@ use glam::Vec3;
 use crate::{
     material::Material,
     ray::Ray,
-    shapes::{Hit, Shape, Transform},
+    shapes::{Hit, Shape},
 };
 
 pub struct Sphere {
@@ -13,18 +13,28 @@ pub struct Sphere {
 }
 
 impl Shape for Sphere {
-    fn get_transform(&self) -> Transform {
-        Transform {
-            translate: self.center,
-            rotation: Vec3::ZERO,
-            scale: Vec3::splat(self.radius),
-        }
+    fn get_position(&self) -> Vec3 {
+        self.center
     }
 
-    fn set_transform(&mut self, transform: Transform) {
-        self.center = transform.translate;
-        self.radius = transform.scale.x;
+    fn set_position(&mut self, position: Vec3) {
+        self.center = position;
+    }
+
+    fn get_rotation(&self) -> Vec3 {
+        Vec3::ZERO
+    }
+
+    fn set_rotation(&mut self, _rotation: Vec3) {
         // No point rotating sphere when it has infinite axes of symmetry.
+    }
+
+    fn get_scale(&self) -> Vec3 {
+        Vec3::splat(self.radius)
+    }
+
+    fn set_scale(&mut self, scale: Vec3) {
+        self.radius = scale.x;
     }
 
     fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
@@ -99,17 +109,14 @@ mod tests {
     }
 
     #[test]
-    fn sphere_transform_updates_geometry_used_by_hit() {
+    fn sphere_accessors_update_geometry_used_by_hit() {
         let mut sphere = sphere(Vec3::ZERO, Color::WHITE);
-        sphere.set_transform(Transform {
-            translate: vec3(2.0, 3.0, 4.0),
-            rotation: vec3(0.3, 0.5, 0.7),
-            scale: Vec3::splat(2.0),
-        });
-        let transform = sphere.get_transform();
-        assert_vec(transform.translate, sphere.center);
-        assert_vec(transform.rotation, Vec3::ZERO);
-        assert_vec(transform.scale, Vec3::splat(2.0));
+        sphere.set_position(vec3(2.0, 3.0, 4.0));
+        sphere.set_rotation(vec3(0.3, 0.5, 0.7));
+        sphere.set_scale(vec3(2.0, 3.0, 4.0));
+        assert_vec(sphere.get_position(), vec3(2.0, 3.0, 4.0));
+        assert_vec(sphere.get_rotation(), Vec3::ZERO);
+        assert_vec(sphere.get_scale(), Vec3::splat(2.0));
         let hit = sphere
             .hit(Ray::new(vec3(2.0, 3.0, 10.0), -Vec3::Z), 0.0, 10.0)
             .unwrap();

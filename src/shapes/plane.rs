@@ -3,7 +3,7 @@ use glam::{EulerRot, Quat, Vec3};
 use crate::{
     material::Material,
     ray::Ray,
-    shapes::{Hit, Shape, Transform},
+    shapes::{Hit, Shape},
 };
 
 pub struct Plane {
@@ -17,26 +17,31 @@ impl Plane {
 }
 
 impl Shape for Plane {
-    fn get_transform(&self) -> Transform {
+    fn get_position(&self) -> Vec3 {
+        self.point
+    }
+
+    fn set_position(&mut self, position: Vec3) {
+        self.point = position;
+    }
+
+    fn get_rotation(&self) -> Vec3 {
         // The reference plane passes through the origin with normal +Y.
         let rotation = Quat::from_rotation_arc(Vec3::Y, self.normal.normalize());
         let (x, y, z) = rotation.to_euler(EulerRot::XYZ);
-        Transform {
-            translate: self.point,
-            rotation: Vec3::new(x, y, z),
-            scale: Vec3::ONE,
-        }
+        Vec3::new(x, y, z)
     }
 
-    fn set_transform(&mut self, transform: Transform) {
-        let rotation = Quat::from_euler(
-            EulerRot::XYZ,
-            transform.rotation.x,
-            transform.rotation.y,
-            transform.rotation.z,
-        );
-        self.point = transform.translate;
+    fn set_rotation(&mut self, rotation: Vec3) {
+        let rotation = Quat::from_euler(EulerRot::XYZ, rotation.x, rotation.y, rotation.z);
         self.normal = rotation * Vec3::Y;
+    }
+
+    fn get_scale(&self) -> Vec3 {
+        Vec3::ONE
+    }
+
+    fn set_scale(&mut self, _scale: Vec3) {
         // No point scaling an infinite plane.
     }
 
@@ -102,15 +107,14 @@ mod tests {
     }
 
     #[test]
-    fn plane_transform_updates_geometry_used_by_hit() {
+    fn plane_accessors_update_geometry_used_by_hit() {
         let mut plane = plane();
         let point = vec3(2.0, 3.0, 4.0);
-        plane.set_transform(Transform {
-            translate: point,
-            rotation: vec3(0.0, 0.0, std::f32::consts::FRAC_PI_2),
-            scale: Vec3::splat(2.0),
-        });
-        assert_vec(plane.point, point);
+        plane.set_position(point);
+        plane.set_rotation(vec3(0.0, 0.0, std::f32::consts::FRAC_PI_2));
+        plane.set_scale(Vec3::splat(2.0));
+        assert_vec(plane.get_position(), point);
+        assert_vec(plane.get_scale(), Vec3::ONE);
         assert_vec(plane.normal, -Vec3::X);
         let hit = plane
             .hit(Ray::new(point - 3.0 * Vec3::X, Vec3::X), 0.0, 10.0)
@@ -121,15 +125,16 @@ mod tests {
     }
 
     #[test]
-    fn plane_transform_round_trip_preserves_point_and_normal_direction() {
+    fn plane_accessors_round_trip_preserves_point_and_normal_direction() {
         for normal in [Vec3::Y, -Vec3::Y, Vec3::X, Vec3::Z, vec3(1.0, 2.0, 3.0)] {
             let mut original = plane();
             original.point = vec3(2.0, 3.0, 4.0);
             original.normal = normal;
-            let transform = original.get_transform();
-            assert_vec(transform.scale, Vec3::ONE);
+            assert_vec(original.get_scale(), Vec3::ONE);
             let mut restored = plane();
-            restored.set_transform(transform);
+            restored.set_position(original.get_position());
+            restored.set_rotation(original.get_rotation());
+            restored.set_scale(original.get_scale());
             assert_vec(restored.point, original.point);
             assert_vec(restored.normal, original.normal.normalize());
         }

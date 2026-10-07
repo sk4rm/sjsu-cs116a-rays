@@ -4,6 +4,8 @@ Model: GPT-6.1-Sol medium
 
 Harness: Codex Desktop
 
+This document records the prompts and results from adding and reorganizing tests. The validation results below describe the project at those stages: eight existing ray tests plus 30 new tests, for 38 tests total. Subsequent changes brought the total to 41 passing tests, verified with `cargo test` on October 7, 2026; `cargo fmt --check` also passed.
+
 # Add tests for untested code
 
 > Generate tests for the untested code in this project.
@@ -46,11 +48,11 @@ Harness: Codex Desktop
 
 </details>
 
-Added 30 tests in [src/tests.rs](./src/tests.rs), covering cameras, colors, film output, intersections, clipping, lighting, and shadows.
+Added 30 tests in `src/tests.rs`, covering cameras, colors, film output, intersections, clipping, lighting, and shadows. This was their original location; the file was removed when the tests were moved into the source modules in the next step.
 
 The tests exposed reversed clipping bounds in the renderer, which I fixed.
 
-Validation: all 38 tests pass; `cargo fmt --check` passes.
+Validation at this stage: all 38 tests passed; `cargo fmt --check` passed.
 
 # Move tests into relevant files
 
@@ -69,6 +71,8 @@ Validation: all 38 tests pass; `cargo fmt --check` passes.
 > </details>
 >
 > The 31 tests are all in `src/tests.rs`. I’ll move them into test modules in the camera, color, film, sphere, plane, and render files, with the helpers each module needs.
+>
+> Editorial correction: `src/tests.rs` contained 30 tests, not 31. The eight existing ray tests remained in `src/ray.rs`.
 >
 > <details><summary>Ran 3 commands</summary>
 >
@@ -139,6 +143,6 @@ cargo test``
 
 </details>
 
-Moved the tests into `#[cfg(test)]` modules in the relevant source files and removed `src/tests.rs`.
+Moved the 30 new tests into `#[cfg(test)]` modules in the camera, color, film, sphere, plane, and render source files and removed `src/tests.rs`. The eight existing ray tests remained in `src/ray.rs`.
 
-All 38 tests pass, and formatting checks pass.
+Validation at this stage: all 38 tests passed, and formatting checks passed.
