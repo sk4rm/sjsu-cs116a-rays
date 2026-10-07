@@ -3,7 +3,7 @@ use glam::Vec3;
 use crate::{
     material::Material,
     ray::Ray,
-    shapes::{Hit, Shape},
+    shapes::{Hit, Shape, Transform},
 };
 
 pub struct Sphere {
@@ -13,6 +13,20 @@ pub struct Sphere {
 }
 
 impl Shape for Sphere {
+    fn get_transform(&self) -> Transform {
+        Transform {
+            translate: self.center,
+            rotation: Vec3::ZERO,
+            scale: Vec3::splat(self.radius),
+        }
+    }
+
+    fn set_transform(&mut self, transform: Transform) {
+        self.center = transform.translate;
+        self.radius = transform.scale.x;
+        // No point rotating sphere when it has infinite axes of symmetry.
+    }
+
     fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
         let ec = ray.origin() - self.center;
         let a = ray.direction().dot(ray.direction()); // A
@@ -82,6 +96,35 @@ mod tests {
             radius: 1.0,
             material: matte(color),
         }
+    }
+
+    #[test]
+    fn sphere_transform_updates_geometry_used_by_hit() {
+        let mut sphere = sphere(Vec3::ZERO, Color::WHITE);
+        sphere.set_transform(Transform {
+            translate: vec3(2.0, 3.0, 4.0),
+            rotation: vec3(0.3, 0.5, 0.7),
+            scale: Vec3::splat(2.0),
+        });
+        let transform = sphere.get_transform();
+        assert_vec(transform.translate, sphere.center);
+        assert_vec(transform.rotation, Vec3::ZERO);
+        assert_vec(transform.scale, Vec3::splat(2.0));
+        let hit = sphere
+            .hit(Ray::new(vec3(2.0, 3.0, 10.0), -Vec3::Z), 0.0, 10.0)
+            .unwrap();
+        assert_eq!(hit.t, 4.0);
+        assert_vec(hit.point, vec3(2.0, 3.0, 6.0));
+        assert_vec(hit.normal, Vec3::Z);
+    }
+
+    #[test]
+    #[should_panic(expected = "Sphere requires positive uniform scale")]
+    fn sphere_transform_rejects_nonuniform_scale() {
+        sphere(Vec3::ZERO, Color::WHITE).set_transform(Transform {
+            scale: vec3(1.0, 2.0, 1.0),
+            ..Transform::default()
+        });
     }
 
     #[test]
