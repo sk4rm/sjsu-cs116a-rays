@@ -47,3 +47,107 @@ impl Shape for Sphere {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::color::Color;
+    use glam::vec3;
+
+    fn assert_vec(actual: Vec3, expected: Vec3) {
+        assert!(
+            (actual - expected).length() < 1e-5,
+            "{actual:?} != {expected:?}"
+        );
+    }
+
+    fn assert_color(actual: Color, expected: Color) {
+        assert_vec(
+            vec3(actual.r, actual.g, actual.b),
+            vec3(expected.r, expected.g, expected.b),
+        );
+    }
+
+    fn matte(color: Color) -> Material {
+        Material {
+            diffuse: color,
+            specular: Color::BLACK,
+            phong_exponent: 16.0,
+        }
+    }
+
+    fn sphere(center: Vec3, color: Color) -> Sphere {
+        Sphere {
+            center,
+            radius: 1.0,
+            material: matte(color),
+        }
+    }
+
+    #[test]
+    fn sphere_hits_nearest_root_with_non_unit_direction() {
+        let sphere = sphere(vec3(0.0, 0.0, -5.0), Color::OIL_2);
+        let hit = sphere
+            .hit(Ray::new(Vec3::ZERO, -2.0 * Vec3::Z), 0.0, 10.0)
+            .unwrap();
+        assert_eq!(hit.t, 2.0);
+        assert_vec(hit.point, vec3(0.0, 0.0, -4.0));
+        assert_vec(hit.normal, Vec3::Z);
+        assert_color(hit.material.diffuse, Color::OIL_2);
+        assert_color(hit.material.specular, Color::BLACK);
+        assert_eq!(hit.material.phong_exponent, 16.0);
+    }
+
+    #[test]
+    fn sphere_uses_far_root_when_near_root_is_clipped() {
+        let sphere = sphere(-5.0 * Vec3::Z, Color::WHITE);
+        let hit = sphere
+            .hit(Ray::new(Vec3::ZERO, -Vec3::Z), 4.5, 10.0)
+            .unwrap();
+        assert_eq!(hit.t, 6.0);
+        assert_vec(hit.normal, -Vec3::Z);
+    }
+
+    #[test]
+    fn sphere_inside_ray_hits_exit_surface() {
+        let sphere = sphere(vec3(2.0, 3.0, 4.0), Color::WHITE);
+        let hit = sphere
+            .hit(Ray::new(sphere.center, Vec3::X), 0.0, 10.0)
+            .unwrap();
+        assert_eq!(hit.t, 1.0);
+        assert_vec(hit.point, vec3(3.0, 3.0, 4.0));
+        assert_vec(hit.normal, Vec3::X);
+    }
+
+    #[test]
+    fn sphere_tangent_and_interval_endpoints_are_included() {
+        let sphere = sphere(Vec3::ZERO, Color::WHITE);
+        let hit = sphere
+            .hit(Ray::new(vec3(1.0, 0.0, 3.0), -Vec3::Z), 3.0, 3.0)
+            .unwrap();
+        assert_eq!(hit.t, 3.0);
+        assert_vec(hit.point, Vec3::X);
+        let ray = Ray::new(3.0 * Vec3::Z, -Vec3::Z);
+        assert_eq!(sphere.hit(ray, 2.0, 2.0).unwrap().t, 2.0);
+        assert_eq!(sphere.hit(ray, 4.0, 4.0).unwrap().t, 4.0);
+    }
+
+    #[test]
+    fn sphere_rejects_misses_behind_ray_and_outside_clip_interval() {
+        let sphere = sphere(Vec3::ZERO, Color::WHITE);
+        assert!(
+            sphere
+                .hit(Ray::new(vec3(2.0, 0.0, 3.0), -Vec3::Z), 0.0, 10.0)
+                .is_none()
+        );
+        assert!(
+            sphere
+                .hit(Ray::new(3.0 * Vec3::Z, Vec3::Z), 0.0, 10.0)
+                .is_none()
+        );
+        let ray = Ray::new(3.0 * Vec3::Z, -Vec3::Z);
+        for (min, max) in [(0.0, 1.9), (2.1, 3.9), (4.1, 10.0)] {
+            assert!(sphere.hit(ray, min, max).is_none());
+        }
+    }
+}

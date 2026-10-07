@@ -67,3 +67,79 @@ impl Film {
         offset
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::{Vec3, vec3};
+
+    fn assert_vec(actual: Vec3, expected: Vec3) {
+        assert!(
+            (actual - expected).length() < 1e-5,
+            "{actual:?} != {expected:?}"
+        );
+    }
+
+    fn assert_color(actual: Color, expected: Color) {
+        assert_vec(
+            vec3(actual.r, actual.g, actual.b),
+            vec3(expected.r, expected.g, expected.b),
+        );
+    }
+
+    #[test]
+    fn film_initializes_black_and_keeps_pixel_writes_independent() {
+        let mut film = Film::new(3, 2);
+        assert_eq!((film.width(), film.height()), (3, 2));
+        assert_eq!(film.aspect_ratio(), 1.5);
+        for y in 0..2 {
+            for x in 0..3 {
+                assert_color(film.get_pixel_color(x, y), Color::BLACK);
+            }
+        }
+        film.set_pixel_color(2, 0, Color::OIL_1);
+        film.set_pixel_color(0, 1, Color::OIL_2);
+        assert_color(film.get_pixel_color(2, 0), Color::OIL_1);
+        assert_color(film.get_pixel_color(0, 1), Color::OIL_2);
+        assert_color(film.get_pixel_color(1, 1), Color::BLACK);
+    }
+
+    #[test]
+    fn film_samples_pixel_centers_and_flips_vertical_coordinates() {
+        let film = Film::new(4, 2);
+        assert_eq!(film.pixel_to_st(0, 0), (0.125, 0.75));
+        assert_eq!(film.pixel_to_st(3, 1), (0.875, 0.25));
+        assert_eq!(Film::new(1, 1).pixel_to_st(0, 0), (0.5, 0.5));
+    }
+
+    #[test]
+    fn film_png_round_trip_preserves_dimensions_and_row_order() {
+        // A process-specific directory avoids collisions between concurrent test runs.
+        let dir = std::env::temp_dir().join(format!("rays-film-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("film.png");
+        let mut film = Film::new(2, 2);
+        for (x, y, hex) in [
+            (0, 0, 0xff0000),
+            (1, 0, 0x00ff00),
+            (0, 1, 0x0000ff),
+            (1, 1, 0xffffff),
+        ] {
+            film.set_pixel_color(x, y, Color::from(hex));
+        }
+        film.save_to_image(path.to_str().unwrap()).unwrap();
+        let loaded = image::open(&path).unwrap().to_rgba8();
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_dir(&dir).unwrap();
+        assert_eq!(loaded.dimensions(), (2, 2));
+        assert_eq!(loaded.get_pixel(0, 0).0, [255, 0, 0, 255]);
+        assert_eq!(loaded.get_pixel(1, 0).0, [0, 255, 0, 255]);
+        assert_eq!(loaded.get_pixel(0, 1).0, [0, 0, 255, 255]);
+        assert_eq!(loaded.get_pixel(1, 1).0, [255, 255, 255, 255]);
+    }
+
+    #[test]
+    fn film_reports_unsupported_image_format() {
+        assert!(Film::new(1, 1).save_to_image("film.unsupported").is_err());
+    }
+}

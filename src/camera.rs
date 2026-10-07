@@ -90,3 +90,69 @@ impl Camera {
         Ray::new(self.origin, direction)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::vec3;
+
+    fn assert_vec(actual: Vec3, expected: Vec3) {
+        assert!(
+            (actual - expected).length() < 1e-5,
+            "{actual:?} != {expected:?}"
+        );
+    }
+
+    fn camera(near: f32, far: f32) -> Camera {
+        Camera::new(Vec3::ZERO, -Vec3::Z, Vec3::Y, 2.0, 90.0, near, far)
+    }
+
+    #[test]
+    fn camera_basis_tracks_a_translated_rotated_view() {
+        let origin = vec3(2.0, 3.0, 4.0);
+        let camera = Camera::new(origin, origin + Vec3::X, Vec3::Y, 1.0, 60.0, 0.1, 10.0);
+        assert_vec(camera.origin(), origin);
+        assert_vec(camera.forward(), Vec3::X);
+        assert_vec(camera.right(), Vec3::Z);
+        assert_vec(camera.up(), Vec3::Y);
+        let ray = camera.screen_to_ray(0.5, 0.5);
+        assert_vec(ray.origin(), origin);
+        assert_vec(ray.direction(), Vec3::X);
+    }
+
+    #[test]
+    fn camera_corner_rays_use_field_of_view_and_aspect_ratio() {
+        let camera = camera(0.1, 10.0);
+        assert_vec(
+            camera.screen_to_ray(0.0, 0.0).direction(),
+            vec3(-2.0, -1.0, -1.0),
+        );
+        assert_vec(
+            camera.screen_to_ray(1.0, 1.0).direction(),
+            vec3(2.0, 1.0, -1.0),
+        );
+        let narrow = Camera::new(Vec3::ZERO, -Vec3::Z, Vec3::Y, 1.0, 60.0, 0.1, 10.0);
+        assert_vec(
+            narrow.screen_to_ray(1.0, 1.0).direction(),
+            vec3(1.0 / 3.0_f32.sqrt(), 1.0 / 3.0_f32.sqrt(), -1.0),
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "camera up vector must not be parallel")]
+    fn camera_rejects_parallel_up_vector() {
+        Camera::new(Vec3::ZERO, -Vec3::Z, Vec3::Z, 1.0, 60.0, 0.1, 10.0);
+    }
+
+    #[test]
+    #[should_panic]
+    fn camera_rejects_equal_clip_bounds() {
+        camera(1.0, 1.0);
+    }
+
+    #[test]
+    #[should_panic]
+    fn camera_rejects_reversed_clip_bounds() {
+        camera(10.0, 1.0);
+    }
+}

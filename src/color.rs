@@ -109,3 +109,105 @@ impl Mul for Color {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::vec3;
+
+    fn assert_vec(actual: Vec3, expected: Vec3) {
+        assert!(
+            (actual - expected).length() < 1e-5,
+            "{actual:?} != {expected:?}"
+        );
+    }
+
+    fn assert_color(actual: Color, expected: Color) {
+        assert_vec(
+            vec3(actual.r, actual.g, actual.b),
+            vec3(expected.r, expected.g, expected.b),
+        );
+    }
+
+    #[test]
+    fn hex_colors_decode_channels_and_ignore_high_byte() {
+        assert_color(
+            Color::from_rgb_hex(0xab804020),
+            Color {
+                r: 128.0 / 255.0,
+                g: 64.0 / 255.0,
+                b: 32.0 / 255.0,
+            },
+        );
+        assert_color(Color::from(0xffffff), Color::WHITE);
+        assert_color(Color::from(0), Color::BLACK);
+    }
+
+    #[test]
+    fn vector_colors_clamp_each_channel() {
+        assert_color(
+            Color::from(vec3(-0.5, 0.25, 2.0)),
+            Color {
+                r: 0.0,
+                g: 0.25,
+                b: 1.0,
+            },
+        );
+    }
+
+    #[test]
+    fn rgba_conversion_clamps_rounds_and_sets_opaque_alpha() {
+        assert_eq!(
+            image::Rgba::from(Color {
+                r: -1.0,
+                g: 0.5,
+                b: 2.0
+            })
+            .0,
+            [0, 128, 255, 255]
+        );
+        assert_eq!(
+            image::Rgba::from(Color::from_rgb_hex(0x123456)).0,
+            [0x12, 0x34, 0x56, 255]
+        );
+    }
+
+    #[test]
+    fn color_arithmetic_preserves_unclamped_lighting_values() {
+        let a = Color {
+            r: 0.25,
+            g: 0.5,
+            b: 0.75,
+        };
+        let b = Color {
+            r: 0.5,
+            g: 0.25,
+            b: 1.0,
+        };
+        let sum = Color {
+            r: 0.75,
+            g: 0.75,
+            b: 1.75,
+        };
+        assert_color(a + b, sum);
+        let mut accumulated = a;
+        accumulated += b;
+        assert_color(accumulated, sum);
+        assert_color(
+            2.0 * a,
+            Color {
+                r: 0.5,
+                g: 1.0,
+                b: 1.5,
+            },
+        );
+        assert_color(
+            a * b,
+            Color {
+                r: 0.125,
+                g: 0.125,
+                b: 0.75,
+            },
+        );
+    }
+}
