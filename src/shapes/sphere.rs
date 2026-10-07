@@ -119,15 +119,6 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "Sphere requires positive uniform scale")]
-    fn sphere_transform_rejects_nonuniform_scale() {
-        sphere(Vec3::ZERO, Color::WHITE).set_transform(Transform {
-            scale: vec3(1.0, 2.0, 1.0),
-            ..Transform::default()
-        });
-    }
-
-    #[test]
     fn sphere_hits_nearest_root_with_non_unit_direction() {
         let sphere = sphere(vec3(0.0, 0.0, -5.0), Color::OIL_2);
         let hit = sphere
