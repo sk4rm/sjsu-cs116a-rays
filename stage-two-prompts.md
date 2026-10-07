@@ -43,6 +43,7 @@ Harness: Codex Desktop
 > - Ran `git diff --stat; git diff -- src/main.rs src/render.rs; git status --short; cargo fmt --check`
 >
 > </details>
+
 </details>
 
 Added 30 tests in [src/tests.rs](./src/tests.rs), covering cameras, colors, film output, intersections, clipping, lighting, and shadows.
@@ -72,69 +73,70 @@ Validation: all 38 tests pass; `cargo fmt --check` passes.
 > <details><summary>Ran 3 commands</summary>
 >
 > - Ran ``$source = Get-Content -Raw src/tests.rs
-> $functions = @{}
-> $matches = [regex]::Matches($source, '(?ms)(?:^#\[test\]\r?\n(?:#\[should_panic[^\r\n]*\r?\n)?)?^fn (\w+)\(.*?^}')
-> foreach ($match in $matches) { $functions[$match.Groups[1].Value] = $match.Value }
-> $groups = @(
-> @{ Path = 'src/camera.rs'; Pattern = '^camera_'; Imports = 'use super::*;', 'use glam::vec3;'; Helpers = 'assert_vec', 'camera' },
-> @{ Path = 'src/color.rs'; Pattern = '^(hex_colors_|vector_colors_|rgba_conversion_|color_arithmetic_)'; Imports = 'use super::*;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color' },
-> @{ Path = 'src/film.rs'; Pattern = '^film_'; Imports = 'use super::*;', 'use glam::{Vec3, vec3};'; Helpers = 'assert_vec', 'assert_color' },
-> @{ Path = 'src/shapes/sphere.rs'; Pattern = '^sphere_'; Imports = 'use super::*;', 'use crate::color::Color;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color', 'matte', 'sphere' },
-> @{ Path = 'src/shapes/plane.rs'; Pattern = '^plane_'; Imports = 'use super::*;', 'use crate::color::Color;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color', 'matte', 'plane' },
-> @{ Path = 'src/render.rs'; Pattern = '^(empty_scene_|render_|front_light_|lighting_|back_light_|off_axis_|shadows_)'; Imports = 'use super::*;', 'use crate::{material::Material, shapes::Sphere};', 'use glam::{Vec3, vec3};'; Helpers = 'assert_vec', 'assert_color', 'matte', 'camera', 'sphere', 'render_center', 'lit_scene' }
-> )
-> $moved = 0
-> foreach ($group in $groups) {
-> $tests = @($matches | Where-Object { $_.Value.StartsWith('#[test]') -and $_.Groups[1].Value -match $group.Pattern })
-> $parts = @($group.Imports -join "`n")
-> foreach ($helper in $group.Helpers) { $parts += $functions[$helper] }
-> foreach ($test in $tests) { $parts += $test.Value; $moved++ }
-> $body = ($parts -join "`n`n") -replace "`r`n", "`n"
-> $indented = ($body -split "`n" | ForEach-Object { if ($_ -eq '') { '' } else { '    ' + $_ } }) -join "`n"
-> $existing = (Get-Content -Raw $group.Path).TrimEnd() -replace "`r`n", "`n"
-> [System.IO.File]::WriteAllText((Join-Path $PWD $group.Path), $existing + "`n`n#[cfg(test)]`nmod tests {`n" + $indented + "`n}`n")
-> }
-> if ($moved -ne @($matches | Where-Object { $_.Value.StartsWith('#[test]') }).Count) { throw 'Not all tests were moved' }
-> $main = (Get-Content -Raw src/main.rs) -replace '#\[cfg\(test\)\]\r?\nmod tests;\r?\n\r?\n', ''
-> [System.IO.File]::WriteAllText((Join-Path $PWD 'src/main.rs'), $main)
-> Remove-Item -LiteralPath src/tests.rs
-> Write-Output "Moved $moved tests."
-> cargo fmt --check
-> cargo test``
+$functions = @{}
+$matches = [regex]::Matches($source, '(?ms)(?:^#\[test\]\r?\n(?:#\[should_panic[^\r\n]*\r?\n)?)?^fn (\w+)\(.*?^}')
+foreach ($match in $matches) { $functions[$match.Groups[1].Value] = $match.Value }
+$groups = @(
+@{ Path = 'src/camera.rs'; Pattern = '^camera_'; Imports = 'use super::*;', 'use glam::vec3;'; Helpers = 'assert_vec', 'camera' },
+@{ Path = 'src/color.rs'; Pattern = '^(hex_colors_|vector_colors_|rgba_conversion_|color_arithmetic_)'; Imports = 'use super::*;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color' },
+@{ Path = 'src/film.rs'; Pattern = '^film_'; Imports = 'use super::*;', 'use glam::{Vec3, vec3};'; Helpers = 'assert_vec', 'assert_color' },
+@{ Path = 'src/shapes/sphere.rs'; Pattern = '^sphere_'; Imports = 'use super::*;', 'use crate::color::Color;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color', 'matte', 'sphere' },
+@{ Path = 'src/shapes/plane.rs'; Pattern = '^plane_'; Imports = 'use super::*;', 'use crate::color::Color;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color', 'matte', 'plane' },
+@{ Path = 'src/render.rs'; Pattern = '^(empty_scene_|render_|front_light_|lighting_|back_light_|off_axis_|shadows_)'; Imports = 'use super::*;', 'use crate::{material::Material, shapes::Sphere};', 'use glam::{Vec3, vec3};'; Helpers = 'assert_vec', 'assert_color', 'matte', 'camera', 'sphere', 'render_center', 'lit_scene' }
+)
+$moved = 0
+foreach ($group in $groups) {
+$tests = @($matches | Where-Object { $_.Value.StartsWith('#[test]') -and $_.Groups[1].Value -match $group.Pattern })
+$parts = @($group.Imports -join "`n")
+foreach ($helper in $group.Helpers) { $parts += $functions[$helper] }
+foreach ($test in $tests) { $parts += $test.Value; $moved++ }
+$body = ($parts -join "`n`n") -replace "`r`n", "`n"
+$indented = ($body -split "`n" | ForEach-Object { if ($_ -eq '') { '' } else { '    ' + $_ } }) -join "`n"
+$existing = (Get-Content -Raw $group.Path).TrimEnd() -replace "`r`n", "`n"
+[System.IO.File]::WriteAllText((Join-Path $PWD $group.Path), $existing + "`n`n#[cfg(test)]`nmod tests {`n" + $indented + "`n}`n")
+}
+if ($moved -ne @($matches | Where-Object { $_.Value.StartsWith('#[test]') }).Count) { throw 'Not all tests were moved' }
+$main = (Get-Content -Raw src/main.rs) -replace '#\[cfg\(test\)\]\r?\nmod tests;\r?\n\r?\n', ''
+[System.IO.File]::WriteAllText((Join-Path $PWD 'src/main.rs'), $main)
+Remove-Item -LiteralPath src/tests.rs
+Write-Output "Moved $moved tests."
+cargo fmt --check
+cargo test``
 > - Ran ``$ErrorActionPreference = 'Stop'
-> $source = Get-Content -Raw src/tests.rs
-> $functions = @{}
-> $functionMatches = [regex]::Matches($source, '(?ms)(?:^#\[test\]\r?\n(?:#\[should_panic[^\r\n]*\r?\n)?)?^fn (\w+)\(.*?^}')
-> foreach ($match in $functionMatches) { $functions[$match.Groups[1].Value] = $match.Value }
-> $groups = @(
-> @{ Path = 'src/camera.rs'; Pattern = '^camera_'; Imports = 'use super::*;', 'use glam::vec3;'; Helpers = 'assert_vec', 'camera' },
-> @{ Path = 'src/color.rs'; Pattern = '^(hex_colors_|vector_colors_|rgba_conversion_|color_arithmetic_)'; Imports = 'use super::*;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color' },
-> @{ Path = 'src/film.rs'; Pattern = '^film_'; Imports = 'use super::*;', 'use glam::{Vec3, vec3};'; Helpers = 'assert_vec', 'assert_color' },
-> @{ Path = 'src/shapes/sphere.rs'; Pattern = '^sphere_'; Imports = 'use super::*;', 'use crate::color::Color;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color', 'matte', 'sphere' },
-> @{ Path = 'src/shapes/plane.rs'; Pattern = '^plane_'; Imports = 'use super::*;', 'use crate::color::Color;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color', 'matte', 'plane' },
-> @{ Path = 'src/render.rs'; Pattern = '^(empty_scene_|render_|front_light_|lighting_|back_light_|off_axis_|shadows_)'; Imports = 'use super::*;', 'use crate::{material::Material, shapes::Sphere};', 'use glam::{Vec3, vec3};'; Helpers = 'assert_vec', 'assert_color', 'matte', 'camera', 'sphere', 'render_center', 'lit_scene' }
-> )
-> $moved = 0
-> foreach ($group in $groups) {
-> $tests = @($functionMatches | Where-Object { $_.Value.StartsWith('#[test]') -and $_.Groups[1].Value -match $group.Pattern })
-> $parts = @($group.Imports -join "`n")
-> foreach ($helper in $group.Helpers) { $parts += $functions[$helper] }
-> foreach ($test in $tests) { $parts += $test.Value; $moved++ }
-> $body = ($parts -join "`n`n") -replace "`r`n", "`n"
-> $indented = ($body -split "`n" | ForEach-Object { if ($_ -eq '') { '' } else { '    ' + $_ } }) -join "`n"
-> $existing = ((Get-Content -Raw $group.Path) -split '#\[cfg\(test\)\]', 2)[0].TrimEnd() -replace "`r`n", "`n"
-> [System.IO.File]::WriteAllText((Join-Path $PWD $group.Path), $existing + "`n`n#[cfg(test)]`nmod tests {`n" + $indented + "`n}`n")
-> }
-> if ($moved -ne @($functionMatches | Where-Object { $_.Value.StartsWith('#[test]') }).Count) { throw 'Not all tests were moved' }
-> $main = (Get-Content -Raw src/main.rs) -replace '#\[cfg\(test\)\]\r?\nmod tests;\r?\n\r?\n', ''
-> [System.IO.File]::WriteAllText((Join-Path $PWD 'src/main.rs'), $main)
-> Remove-Item -LiteralPath src/tests.rs
-> Write-Output "Moved $moved tests."
-> cargo fmt --check
-> cargo test``
+$source = Get-Content -Raw src/tests.rs
+$functions = @{}
+$functionMatches = [regex]::Matches($source, '(?ms)(?:^#\[test\]\r?\n(?:#\[should_panic[^\r\n]*\r?\n)?)?^fn (\w+)\(.*?^}')
+foreach ($match in $functionMatches) { $functions[$match.Groups[1].Value] = $match.Value }
+$groups = @(
+@{ Path = 'src/camera.rs'; Pattern = '^camera_'; Imports = 'use super::*;', 'use glam::vec3;'; Helpers = 'assert_vec', 'camera' },
+@{ Path = 'src/color.rs'; Pattern = '^(hex_colors_|vector_colors_|rgba_conversion_|color_arithmetic_)'; Imports = 'use super::*;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color' },
+@{ Path = 'src/film.rs'; Pattern = '^film_'; Imports = 'use super::*;', 'use glam::{Vec3, vec3};'; Helpers = 'assert_vec', 'assert_color' },
+@{ Path = 'src/shapes/sphere.rs'; Pattern = '^sphere_'; Imports = 'use super::*;', 'use crate::color::Color;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color', 'matte', 'sphere' },
+@{ Path = 'src/shapes/plane.rs'; Pattern = '^plane_'; Imports = 'use super::*;', 'use crate::color::Color;', 'use glam::vec3;'; Helpers = 'assert_vec', 'assert_color', 'matte', 'plane' },
+@{ Path = 'src/render.rs'; Pattern = '^(empty_scene_|render_|front_light_|lighting_|back_light_|off_axis_|shadows_)'; Imports = 'use super::*;', 'use crate::{material::Material, shapes::Sphere};', 'use glam::{Vec3, vec3};'; Helpers = 'assert_vec', 'assert_color', 'matte', 'camera', 'sphere', 'render_center', 'lit_scene' }
+)
+$moved = 0
+foreach ($group in $groups) {
+$tests = @($functionMatches | Where-Object { $_.Value.StartsWith('#[test]') -and $_.Groups[1].Value -match $group.Pattern })
+$parts = @($group.Imports -join "`n")
+foreach ($helper in $group.Helpers) { $parts += $functions[$helper] }
+foreach ($test in $tests) { $parts += $test.Value; $moved++ }
+$body = ($parts -join "`n`n") -replace "`r`n", "`n"
+$indented = ($body -split "`n" | ForEach-Object { if ($_ -eq '') { '' } else { '    ' + $_ } }) -join "`n"
+$existing = ((Get-Content -Raw $group.Path) -split '#\[cfg\(test\)\]', 2)[0].TrimEnd() -replace "`r`n", "`n"
+[System.IO.File]::WriteAllText((Join-Path $PWD $group.Path), $existing + "`n`n#[cfg(test)]`nmod tests {`n" + $indented + "`n}`n")
+}
+if ($moved -ne @($functionMatches | Where-Object { $_.Value.StartsWith('#[test]') }).Count) { throw 'Not all tests were moved' }
+$main = (Get-Content -Raw src/main.rs) -replace '#\[cfg\(test\)\]\r?\nmod tests;\r?\n\r?\n', ''
+[System.IO.File]::WriteAllText((Join-Path $PWD 'src/main.rs'), $main)
+Remove-Item -LiteralPath src/tests.rs
+Write-Output "Moved $moved tests."
+cargo fmt --check
+cargo test``
 > - Ran `git diff --stat; git diff --check; git diff -- src/main.rs; git status --short`
 >
 > </details>
+
 </details>
 
 Moved the tests into `#[cfg(test)]` modules in the relevant source files and removed `src/tests.rs`.
