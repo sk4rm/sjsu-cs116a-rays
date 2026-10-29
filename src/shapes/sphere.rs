@@ -12,7 +12,8 @@ pub struct Sphere {
     pub material: Material,
 }
 
-impl Shape for Sphere {
+#[allow(unused)]
+impl Sphere {
     fn get_position(&self) -> Vec3 {
         self.center
     }
@@ -36,7 +37,9 @@ impl Shape for Sphere {
     fn set_scale(&mut self, scale: Vec3) {
         self.radius = scale.x;
     }
+}
 
+impl Shape for Sphere {
     fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
         let ec = ray.origin() - self.center;
         let a = ray.direction().dot(ray.direction()); // A

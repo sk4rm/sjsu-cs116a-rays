@@ -16,7 +16,8 @@ impl Plane {
     const EPSILON: f32 = 0.001;
 }
 
-impl Shape for Plane {
+#[allow(unused)]
+impl Plane {
     fn get_position(&self) -> Vec3 {
         self.point
     }
@@ -44,7 +45,9 @@ impl Shape for Plane {
     fn set_scale(&mut self, _scale: Vec3) {
         // No point scaling an infinite plane.
     }
+}
 
+impl Shape for Plane {
     fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
         let dn = ray.direction().dot(self.normal);
         if dn.abs() < Plane::EPSILON {
