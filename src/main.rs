@@ -59,7 +59,7 @@ fn main() -> image::ImageResult<()> {
             phong_exponent: 0.0,
         },
     };
-    cylinder_3.compute_vertex_normals();
+    cylinder_3.smooth_shade();
     scene.add_shape(cylinder_3);
 
     // Cylinder with 6 radial divisions.
@@ -114,7 +114,7 @@ fn main() -> image::ImageResult<()> {
             phong_exponent: 0.0,
         },
     };
-    cylinder_6.compute_vertex_normals();
+    cylinder_6.smooth_shade();
     scene.add_shape(cylinder_6);
 
     // Cylinder with 12 radial divisions.
@@ -205,11 +205,16 @@ fn main() -> image::ImageResult<()> {
             phong_exponent: 0.0,
         },
     };
-    cylinder_12.compute_vertex_normals();
+    cylinder_12.smooth_shade();
     scene.add_shape(cylinder_12);
 
     scene.add_light(light::Light {
-        position: vec3(0.0, 0.1, 7.0),
+        position: vec3(0.0, 0.1, 10.0),
+        color: Color::OIL_1,
+        intensity: 0.5,
+    });
+    scene.add_light(light::Light {
+        position: vec3(0.0, 10.0, 5.0),
         color: Color::OIL_1,
         intensity: 1.0,
     });

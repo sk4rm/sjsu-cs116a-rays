@@ -24,7 +24,7 @@ impl PolyMesh {
         (b - a).cross(c - a).normalize()
     }
 
-    pub fn compute_vertex_normals(&mut self) {
+    pub fn smooth_shade(&mut self) {
         // TODO: Do we skip if .obj file has explicit vn for the tri?
 
         let mut vertex_normals = vec![Vec3::ZERO; self.vertices.len()];
