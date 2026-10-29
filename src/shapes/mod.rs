@@ -3,7 +3,7 @@ mod polymesh;
 mod sphere;
 
 pub use plane::Plane;
-pub use polymesh::Polymesh;
+pub use polymesh::PolyMesh;
 pub use sphere::Sphere;
 
 use glam::Vec3;
