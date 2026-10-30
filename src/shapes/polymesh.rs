@@ -6,27 +6,14 @@ use crate::{
     shapes::{Hit, Shape},
 };
 
-pub fn triangle(a: usize, b: usize, c: usize) -> Triangle {
-    Triangle::new(a, b, c)
-}
-
 pub struct Triangle {
     pub vertices: [usize; 3],
-    pub normals: [usize; 3],
-}
-
-impl Triangle {
-    pub fn new(a: usize, b: usize, c: usize) -> Self {
-        Self {
-            vertices: [a, b, c],
-            normals: [a, b, c],
-        }
-    }
+    pub normals: Option<[usize; 3]>,
 }
 
 pub struct PolyMesh {
     pub vertices: Vec<Vec3>,
-    pub vertex_normals: Vec<Vec3>,
+    pub normals: Vec<Vec3>,
     pub triangles: Vec<Triangle>,
     pub material: Material,
 }
@@ -42,9 +29,7 @@ impl PolyMesh {
         (b - a).cross(c - a).normalize()
     }
 
-    pub fn smooth_shade(&mut self) {
-        // TODO: Do we skip if .obj file has explicit vn for the tri?
-
+    fn smooth_shade(&mut self) {
         let mut vertex_normals = vec![Vec3::ZERO; self.vertices.len()];
         for (triangle_index, triangle) in self.triangles.iter().enumerate() {
             let normal = self.face_normal(triangle_index);
@@ -53,16 +38,19 @@ impl PolyMesh {
             vertex_normals[j] += normal;
             vertex_normals[k] += normal;
         }
-        self.vertex_normals = vertex_normals.iter().map(|n| n.normalize()).collect();
+        self.normals = vertex_normals.iter().map(|n| n.normalize()).collect();
     }
 
     fn shading_normal(&self, triangle_index: usize, beta: f32, gamma: f32) -> Vec3 {
-        let [i, j, k] = self.triangles[triangle_index].normals;
-        let alpha = 1.0 - beta - gamma;
-        let n = alpha * self.vertex_normals[i]
-            + beta * self.vertex_normals[j]
-            + gamma * self.vertex_normals[k];
-        n.normalize()
+        if self.normals.is_empty() {
+            self.face_normal(triangle_index)
+        } else if let Some([i, j, k]) = self.triangles[triangle_index].normals {
+            let alpha = 1.0 - beta - gamma;
+            let n = alpha * self.normals[i] + beta * self.normals[j] + gamma * self.normals[k];
+            n.normalize()
+        } else {
+            self.face_normal(triangle_index)
+        }
     }
 
     // ray e + t d against triangle (a, b, c) -> (t, beta, gamma) of the hit

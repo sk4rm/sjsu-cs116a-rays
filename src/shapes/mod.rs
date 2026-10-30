@@ -5,7 +5,7 @@ mod sphere;
 #[allow(unused_imports)]
 pub use {
     plane::Plane,
-    polymesh::{PolyMesh, Triangle, triangle},
+    polymesh::{PolyMesh, Triangle},
     sphere::Sphere,
 };
 
