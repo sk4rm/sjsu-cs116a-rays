@@ -44,9 +44,7 @@ impl PolyMesh {
     }
 
     fn shading_normal(&self, triangle_index: usize, beta: f32, gamma: f32) -> Vec3 {
-        if self.normals.is_empty() {
-            self.face_normal(triangle_index)
-        } else if let Some([i, j, k]) = self.triangles[triangle_index].normals {
+        if let Some([i, j, k]) = self.triangles[triangle_index].normals {
             let alpha = 1.0 - beta - gamma;
             let n = alpha * self.normals[i] + beta * self.normals[j] + gamma * self.normals[k];
             n.normalize()
