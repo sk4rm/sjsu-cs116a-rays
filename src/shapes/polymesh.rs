@@ -40,6 +40,7 @@ impl PolyMesh {
             vertex_normals[k] += normal;
         }
         self.normals = vertex_normals.iter().map(|n| n.normalize()).collect();
+        // TODO: Assign to Triangle.normals.
     }
 
     fn shading_normal(&self, triangle_index: usize, beta: f32, gamma: f32) -> Vec3 {
