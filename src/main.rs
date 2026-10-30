@@ -481,13 +481,23 @@ fn main() -> image::ImageResult<()> {
     scene.add_shape(cylinder_12);
 
     scene.add_light(light::Light {
-        position: vec3(0.0, 0.1, 10.0),
-        color: Color::OIL_1,
-        intensity: 0.5,
+        position: vec3(-3.0, 10.0, 0.0),
+        color: Color::from(0xff0000),
+        intensity: 1.0,
     });
     scene.add_light(light::Light {
-        position: vec3(0.0, 10.0, 5.0),
-        color: Color::OIL_1,
+        position: vec3(0.0, 10.0, 0.0),
+        color: Color::from(0x0000ff),
+        intensity: 1.0,
+    });
+    scene.add_light(light::Light {
+        position: vec3(3.0, 10.0, 0.0),
+        color: Color::from(0x00ff00),
+        intensity: 1.0,
+    });
+    scene.add_light(light::Light {
+        position: vec3(0.0, 5.0, 10.0),
+        color: Color::WHITE,
         intensity: 1.0,
     });
 
