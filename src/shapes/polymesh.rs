@@ -39,6 +39,7 @@ impl PolyMesh {
         (b - a).cross(c - a).normalize()
     }
 
+    #[allow(unused)]
     #[deprecated]
     fn smooth_shade(&mut self) {
         let mut vertex_normals = vec![Vec3::ZERO; self.vertices.len()];
