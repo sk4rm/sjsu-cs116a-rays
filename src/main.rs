@@ -6,6 +6,7 @@ use crate::{
     camera::Camera,
     color::Color,
     film::Film,
+    material::simple_diffuse,
     render::Scene,
     shapes::{PolyMesh, Triangle},
 };
@@ -31,8 +32,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     let mut scene = Scene::new(camera);
 
-    let mesh = PolyMesh::load_obj("assets/cylinder_3.obj")?;
-    scene.add_shape(mesh);
+    let mut cylinder_3 = PolyMesh::load_obj("assets/cylinder_3.obj")?;
+    cylinder_3.material = simple_diffuse(Color::OIL_2);
+    scene.add_shape(cylinder_3);
+
+    let mut cylinder_6 = PolyMesh::load_obj("assets/cylinder_6.obj")?;
+    cylinder_6.material = simple_diffuse(Color::OIL_2);
+    scene.add_shape(cylinder_6);
+
+    let mut cylinder_12 = PolyMesh::load_obj("assets/cylinder_12.obj")?;
+    cylinder_12.material = simple_diffuse(Color::OIL_2);
+    scene.add_shape(cylinder_12);
+
+    let mut floor = PolyMesh::load_obj("assets/floor.obj")?;
+    floor.material = simple_diffuse(Color::OIL_6);
+    scene.add_shape(floor);
 
     scene.add_light(light::Light {
         position: vec3(-3.0, 10.0, 0.0),
