@@ -247,6 +247,12 @@ impl PolyMesh {
         self.vertices.iter_mut().for_each(|vertex| {
             *vertex = transformation.transform_point3(*vertex);
         });
+
+        // Transform the normals, too.
+        let normal_matrix = transformation.inverse().transpose();
+        for normal in &mut self.normals {
+            *normal = normal_matrix.transform_vector3(*normal).normalize();
+        }
     }
 }
 
