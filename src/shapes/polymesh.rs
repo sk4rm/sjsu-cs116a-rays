@@ -1,16 +1,19 @@
 use glam::Vec3;
 
 use crate::{
-    material::Material,
+    color::Color,
+    material::{Material, simple_diffuse},
     ray::Ray,
     shapes::{Hit, Shape},
 };
 
+#[derive(Debug)]
 pub struct Triangle {
     pub vertices: [usize; 3],
     pub normals: Option<[usize; 3]>,
 }
 
+#[derive(Debug)]
 pub struct PolyMesh {
     pub vertices: Vec<Vec3>,
     pub normals: Vec<Vec3>,
@@ -103,5 +106,16 @@ impl Shape for PolyMesh {
         }
 
         closest_hit
+    }
+}
+
+impl Default for PolyMesh {
+    fn default() -> Self {
+        Self {
+            vertices: Default::default(),
+            normals: Default::default(),
+            triangles: Default::default(),
+            material: simple_diffuse(Color::from(0xff00ff)),
+        }
     }
 }
