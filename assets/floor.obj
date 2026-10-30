@@ -1,0 +1,11 @@
+# Floor at y = 0, spanning x and z from -100 to 100.
+# Geometry extracted from src/main.rs; coordinates and triangle winding preserved.
+# Face corners use vertex//normal with local 1-based indices.
+# Material is assigned by the program; no material library is referenced.
+v -100.0 0.0 -100.0
+v -100.0 0.0 100.0
+v 100.0 0.0 100.0
+v 100.0 0.0 -100.0
+vn 0 1 0
+f 1//1 2//1 3//1
+f 1//1 3//1 4//1
