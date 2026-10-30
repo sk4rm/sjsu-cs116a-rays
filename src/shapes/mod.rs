@@ -9,12 +9,13 @@ pub use {
     sphere::Sphere,
 };
 
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 
 use crate::{material::Material, ray::Ray};
 
 pub trait Shape {
     fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit>;
+    fn transform(&mut self, transformation: Mat4);
 }
 
 #[derive(Debug)]

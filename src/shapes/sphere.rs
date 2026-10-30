@@ -1,4 +1,4 @@
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 
 use crate::{
     material::Material,
@@ -73,6 +73,12 @@ impl Shape for Sphere {
             material: self.material,
         })
     }
+
+    fn transform(&mut self, transformation: Mat4) {
+        self.center = transformation.transform_point3(self.center);
+        // Like set_scale, use the X-axis scale because a sphere has one radius.
+        self.radius *= transformation.transform_vector3(Vec3::X).length();
+    }
 }
 
 #[cfg(test)]
@@ -109,6 +115,28 @@ mod tests {
             radius: 1.0,
             material: matte(color),
         }
+    }
+
+    #[test]
+    fn sphere_transform_updates_center_radius_and_hits() {
+        let mut sphere = sphere(Vec3::X, Color::WHITE);
+        let transformation = Mat4::from_scale_rotation_translation(
+            Vec3::splat(-2.0),
+            glam::Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+            vec3(3.0, 4.0, 5.0),
+        );
+        sphere.transform(transformation);
+        assert_vec(sphere.center, vec3(3.0, 2.0, 5.0));
+        assert!((sphere.radius - 2.0).abs() < 1e-5);
+        let hit = sphere
+            .hit(Ray::new(sphere.center + 5.0 * Vec3::Z, -Vec3::Z), 0.0, 10.0)
+            .unwrap();
+        assert!((hit.t - 3.0).abs() < 1e-5);
+        assert_vec(hit.normal, Vec3::Z);
+
+        sphere.transform(Mat4::from_scale(vec3(3.0, 4.0, 5.0)));
+        assert_vec(sphere.center, vec3(9.0, 8.0, 25.0));
+        assert!((sphere.radius - 6.0).abs() < 1e-5);
     }
 
     #[test]

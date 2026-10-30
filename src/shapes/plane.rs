@@ -1,4 +1,4 @@
-use glam::{EulerRot, Quat, Vec3};
+use glam::{EulerRot, Mat4, Quat, Vec3};
 
 use crate::{
     material::Material,
@@ -71,6 +71,15 @@ impl Shape for Plane {
             material: self.material,
         })
     }
+
+    fn transform(&mut self, transformation: Mat4) {
+        self.point = transformation.transform_point3(self.point);
+        self.normal = transformation
+            .inverse()
+            .transpose()
+            .transform_vector3(self.normal)
+            .normalize();
+    }
 }
 
 #[cfg(test)]
@@ -107,6 +116,34 @@ mod tests {
             normal: Vec3::Y,
             material: matte(Color::OIL_3),
         }
+    }
+
+    #[test]
+    fn plane_transform_preserves_surface_and_unit_normal() {
+        let mut plane = plane();
+        plane.point = vec3(1.0, 2.0, 3.0);
+        plane.normal = vec3(1.0, 1.0, 0.0).normalize();
+        let tangent = vec3(1.0, -1.0, 0.0);
+        let transformation = Mat4::from_scale_rotation_translation(
+            vec3(2.0, 3.0, 4.0),
+            Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+            vec3(5.0, 6.0, 7.0),
+        );
+        let surface_point = transformation.transform_point3(plane.point + tangent);
+        plane.transform(transformation);
+        assert_vec(plane.point, vec3(-1.0, 8.0, 19.0));
+        assert_vec(plane.normal, vec3(-1.0 / 3.0, 0.5, 0.0).normalize());
+        assert!((surface_point - plane.point).dot(plane.normal).abs() < 1e-5);
+        let hit = plane
+            .hit(
+                Ray::new(surface_point + 2.0 * plane.normal, -plane.normal),
+                0.0,
+                10.0,
+            )
+            .unwrap();
+        assert!((hit.t - 2.0).abs() < 1e-5);
+        assert_vec(hit.point, surface_point);
+        assert_vec(hit.normal, plane.normal);
     }
 
     #[test]

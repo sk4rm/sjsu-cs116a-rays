@@ -5,7 +5,7 @@ use std::{
     path::Path,
 };
 
-use glam::{Vec3, vec3};
+use glam::{Mat4, Vec3, vec3};
 
 use crate::{
     color::Color,
@@ -229,15 +229,32 @@ impl PolyMesh {
                 }
 
                 // "vt", "o", "s", "mtllib", etc.
-                Some(x) => eprintln!("Unsupported type {x}"),
+                Some(x) => eprintln!("warn: unsupported type {x}"),
             }
         }
 
         Ok(mesh)
     }
+
+    pub fn position(&self) -> Vec3 {
+        // Average all the vertex positions.
+        let sum: Vec3 = self.vertices.iter().sum();
+        let denom = Vec3::splat(1.0 / self.vertices.len() as f32);
+        sum * denom
+    }
+
+    pub fn transform(&mut self, transformation: Mat4) {
+        self.vertices.iter_mut().for_each(|vertex| {
+            *vertex = transformation.transform_point3(*vertex);
+        });
+    }
 }
 
 impl Shape for PolyMesh {
+    fn transform(&mut self, transformation: Mat4) {
+        PolyMesh::transform(self, transformation);
+    }
+
     fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
         let mut closest_t = t_max;
         let mut closest_hit = None;

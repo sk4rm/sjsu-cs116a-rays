@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use glam::{Vec3, vec3};
+use glam::{Mat4, Vec3, vec3};
 
 use crate::{
     camera::Camera,
@@ -32,17 +32,31 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     let mut scene = Scene::new(camera);
 
-    let mut cylinder_3 = PolyMesh::load_obj("assets/cylinder_3.obj")?;
-    cylinder_3.material = simple_diffuse(Color::OIL_2);
-    scene.add_shape(cylinder_3);
+    let mut chicken = PolyMesh::load_obj("assets/chicken_tris.obj")?;
+    chicken.material = simple_diffuse(Color::WHITE);
 
-    let mut cylinder_6 = PolyMesh::load_obj("assets/cylinder_6.obj")?;
-    cylinder_6.material = simple_diffuse(Color::OIL_2);
-    scene.add_shape(cylinder_6);
+    // Move chicken to origin.
+    chicken.transform(Mat4::from_translation(-chicken.position()));
+    // Scale it down so we can see it.
+    chicken.transform(Mat4::from_scale(Vec3::splat(0.02)));
+    // Rotate it a bit.
+    chicken.transform(Mat4::from_rotation_y(30f32.to_radians()));
+    // Move chicken to camera target.
+    chicken.transform(Mat4::from_translation(vec3(0.0, 2.0, 5.0)));
 
-    let mut cylinder_12 = PolyMesh::load_obj("assets/cylinder_12.obj")?;
-    cylinder_12.material = simple_diffuse(Color::OIL_2);
-    scene.add_shape(cylinder_12);
+    scene.add_shape(chicken);
+
+    // let mut cylinder_3 = PolyMesh::load_obj("assets/cylinder_3.obj")?;
+    // cylinder_3.material = simple_diffuse(Color::OIL_2);
+    // scene.add_shape(cylinder_3);
+
+    // let mut cylinder_6 = PolyMesh::load_obj("assets/cylinder_6.obj")?;
+    // cylinder_6.material = simple_diffuse(Color::OIL_2);
+    // scene.add_shape(cylinder_6);
+
+    // let mut cylinder_12 = PolyMesh::load_obj("assets/cylinder_12.obj")?;
+    // cylinder_12.material = simple_diffuse(Color::OIL_2);
+    // scene.add_shape(cylinder_12);
 
     let mut floor = PolyMesh::load_obj("assets/floor.obj")?;
     floor.material = simple_diffuse(Color::OIL_6);
@@ -51,22 +65,22 @@ fn main() -> Result<(), Box<dyn Error>> {
     scene.add_light(light::Light {
         position: vec3(-3.0, 10.0, 0.0),
         color: Color::from(0xff0000),
-        intensity: 1.0,
+        intensity: 0.4,
     });
     scene.add_light(light::Light {
         position: vec3(0.0, 10.0, 0.0),
         color: Color::from(0x0000ff),
-        intensity: 1.0,
+        intensity: 0.4,
     });
     scene.add_light(light::Light {
         position: vec3(3.0, 10.0, 0.0),
         color: Color::from(0x00ff00),
-        intensity: 1.0,
+        intensity: 0.4,
     });
     scene.add_light(light::Light {
         position: vec3(0.0, 5.0, 10.0),
         color: Color::WHITE,
-        intensity: 1.0,
+        intensity: 0.4,
     });
 
     let mut film = Film::new(1024, 768);
