@@ -6,21 +6,39 @@ use crate::{
     shapes::{Hit, Shape},
 };
 
+pub fn triangle(a: usize, b: usize, c: usize) -> Triangle {
+    Triangle::new(a, b, c)
+}
+
+pub struct Triangle {
+    pub vertices: [usize; 3],
+    pub normals: [usize; 3],
+}
+
+impl Triangle {
+    pub fn new(a: usize, b: usize, c: usize) -> Self {
+        Self {
+            vertices: [a, b, c],
+            normals: [a, b, c],
+        }
+    }
+}
+
 pub struct PolyMesh {
     pub vertices: Vec<Vec3>,
-    pub triangles: Vec<(usize, usize, usize)>,
     pub vertex_normals: Vec<Vec3>,
+    pub triangles: Vec<Triangle>,
     pub material: Material,
 }
 
 impl PolyMesh {
-    fn triangle_vertices(&self, triangle_index: usize) -> (Vec3, Vec3, Vec3) {
-        let (i, j, k) = self.triangles[triangle_index];
-        (self.vertices[i], self.vertices[j], self.vertices[k])
+    fn corners(&self, triangle_index: usize) -> [Vec3; 3] {
+        let [i, j, k] = self.triangles[triangle_index].vertices;
+        [self.vertices[i], self.vertices[j], self.vertices[k]]
     }
 
     fn face_normal(&self, triangle_index: usize) -> Vec3 {
-        let (a, b, c) = self.triangle_vertices(triangle_index);
+        let [a, b, c] = self.corners(triangle_index);
         (b - a).cross(c - a).normalize()
     }
 
@@ -28,8 +46,9 @@ impl PolyMesh {
         // TODO: Do we skip if .obj file has explicit vn for the tri?
 
         let mut vertex_normals = vec![Vec3::ZERO; self.vertices.len()];
-        for (triangle_index, &(i, j, k)) in self.triangles.iter().enumerate() {
+        for (triangle_index, triangle) in self.triangles.iter().enumerate() {
             let normal = self.face_normal(triangle_index);
+            let [i, j, k] = triangle.vertices;
             vertex_normals[i] += normal;
             vertex_normals[j] += normal;
             vertex_normals[k] += normal;
@@ -38,12 +57,7 @@ impl PolyMesh {
     }
 
     fn shading_normal(&self, triangle_index: usize, beta: f32, gamma: f32) -> Vec3 {
-        // Flat shading.
-        if self.vertex_normals.is_empty() {
-            return self.face_normal(triangle_index);
-        }
-
-        let (i, j, k) = self.triangles[triangle_index];
+        let [i, j, k] = self.triangles[triangle_index].normals;
         let alpha = 1.0 - beta - gamma;
         let n = alpha * self.vertex_normals[i]
             + beta * self.vertex_normals[j]
@@ -53,7 +67,7 @@ impl PolyMesh {
 
     // ray e + t d against triangle (a, b, c) -> (t, beta, gamma) of the hit
     fn hit_triangle(&self, t: usize, ray: Ray, t_min: f32, t_max: f32) -> Option<(f32, f32, f32)> {
-        let (a, b, c) = self.triangle_vertices(t);
+        let [a, b, c] = self.corners(t);
         let e = ray.origin();
         let d = ray.direction();
 

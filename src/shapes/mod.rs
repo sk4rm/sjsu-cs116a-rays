@@ -2,9 +2,12 @@ mod plane;
 mod polymesh;
 mod sphere;
 
-pub use plane::Plane;
-pub use polymesh::PolyMesh;
-pub use sphere::Sphere;
+#[allow(unused_imports)]
+pub use {
+    plane::Plane,
+    polymesh::{PolyMesh, Triangle, triangle},
+    sphere::Sphere,
+};
 
 use glam::Vec3;
 
