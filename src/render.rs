@@ -11,6 +11,9 @@ pub struct Scene {
     pub shapes: Vec<Box<dyn Shape>>,
     pub lights: Vec<Light>,
     pub camera: Camera,
+    pub background: Color,
+    /// Fraction of the surface colour that is visible without any light.
+    pub ambient: f32,
 }
 
 impl Scene {
@@ -21,6 +24,8 @@ impl Scene {
             shapes: vec![],
             lights: vec![],
             camera,
+            background: Color::OIL_6,
+            ambient: 0.3,
         }
     }
 
@@ -33,8 +38,6 @@ impl Scene {
     }
 
     pub fn render(&self, film: &mut Film) {
-        let background_color = Color::OIL_6;
-
         for y in 0..film.height() {
             for x in 0..film.width() {
                 let (s, t) = film.pixel_to_st(x, y);
@@ -53,7 +56,7 @@ impl Scene {
                 let pixel_color = if let Some(hit) = closest_hit {
                     self.shade_pixel(hit)
                 } else {
-                    background_color
+                    self.background
                 };
 
                 film.set_pixel_color(x, y, pixel_color);
@@ -69,7 +72,7 @@ impl Scene {
         };
 
         // Add ambient lighting.
-        let mut color = 0.3 * base_diffuse;
+        let mut color = self.ambient * base_diffuse;
 
         let view_direction = (self.camera.origin() - hit.point).normalize();
 
