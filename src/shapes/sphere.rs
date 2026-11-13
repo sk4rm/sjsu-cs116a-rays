@@ -1,3 +1,5 @@
+use std::f32::consts::PI;
+
 use glam::{Mat4, Vec3};
 
 use crate::{
@@ -66,9 +68,17 @@ impl Shape for Sphere {
         let point = ray.origin() + t * ray.direction();
         let normal = (point - self.center) / self.radius;
 
+        // Polar angle / latitude
+        let theta = normal.y.clamp(-1.0, 1.0).acos();
+        // Azimuthal angle / longitude
+        let phi = normal.x.atan2(normal.z);
+
+        let u = phi / (2.0 * PI) + 0.5;
+        let v = theta / PI;
+
         Some(Hit {
             t,
-            uv: None,
+            uv: Some((u, v)),
             point,
             normal,
             material: &self.material,
