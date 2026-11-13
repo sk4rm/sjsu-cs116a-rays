@@ -68,6 +68,7 @@ impl Shape for Sphere {
 
         Some(Hit {
             t,
+            uv: None,
             point,
             normal,
             material: &self.material,

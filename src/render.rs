@@ -62,8 +62,14 @@ impl Scene {
     }
 
     fn shade_pixel(&self, hit: Hit) -> Color {
+        let base_diffuse = if let Some((u, v)) = hit.uv {
+            hit.material.albedo(u, v)
+        } else {
+            hit.material.diffuse
+        };
+
         // Add ambient lighting.
-        let mut color = 0.3 * hit.material.diffuse;
+        let mut color = 0.3 * base_diffuse;
 
         let view_direction = (self.camera.origin() - hit.point).normalize();
 
@@ -86,7 +92,7 @@ impl Scene {
             // Lambertian diffuse shading.
             let light_direction = (light.position - hit.point).normalize();
             let diffuse_factor = hit.normal.dot(light_direction).max(0.0);
-            color += diffuse_factor * hit.material.diffuse * light_coefficient;
+            color += diffuse_factor * base_diffuse * light_coefficient;
 
             // Blinn-Phong specular shading.
             let half_direction = (view_direction + light_direction).normalize();

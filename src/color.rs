@@ -1,6 +1,7 @@
 use std::ops::{Add, AddAssign, Mul};
 
 use glam::Vec3;
+use image::Rgba;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Color {
@@ -62,6 +63,16 @@ impl From<Vec3> for Color {
             r: value.x.clamp(0.0, 1.0),
             g: value.y.clamp(0.0, 1.0),
             b: value.z.clamp(0.0, 1.0),
+        }
+    }
+}
+
+impl From<Rgba<u8>> for Color {
+    fn from(value: Rgba<u8>) -> Self {
+        Self {
+            r: value.0[0] as f32 / u8::MAX as f32,
+            g: value.0[1] as f32 / u8::MAX as f32,
+            b: value.0[2] as f32 / u8::MAX as f32,
         }
     }
 }

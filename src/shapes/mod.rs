@@ -9,7 +9,7 @@ pub use {
     sphere::Sphere,
 };
 
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 
 use crate::{material::Material, ray::Ray};
 
@@ -21,6 +21,7 @@ pub trait Shape {
 #[derive(Debug)]
 pub struct Hit<'a> {
     pub t: f32,
+    pub uv: Option<(f32, f32)>,
     pub point: Vec3,
     pub normal: Vec3,
     pub material: &'a Material,

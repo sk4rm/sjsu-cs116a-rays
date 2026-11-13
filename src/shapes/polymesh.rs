@@ -250,6 +250,7 @@ impl Shape for PolyMesh {
                 closest_t = t;
                 closest_hit = Some(Hit {
                     t: closest_t,
+                    uv: None,
                     point: ray.origin() + closest_t * ray.direction(),
                     normal: self.shading_normal(i, beta, gamma),
                     material: &self.material,
