@@ -5,7 +5,7 @@ use std::{
     path::Path,
 };
 
-use glam::{Mat4, Vec3, vec3};
+use glam::{Mat4, Vec2, Vec3, vec2, vec3};
 
 use crate::{
     color::Color,
@@ -17,6 +17,7 @@ use crate::{
 #[derive(Debug)]
 pub struct Triangle {
     pub vertices: [usize; 3],
+    pub uvs: Option<[usize; 3]>,
     pub normals: Option<[usize; 3]>,
 }
 
@@ -25,6 +26,7 @@ pub struct PolyMesh {
     pub vertices: Vec<Vec3>,
     pub normals: Vec<Vec3>,
     pub triangles: Vec<Triangle>,
+    pub uvs: Vec<Vec2>,
     pub material: Material,
 }
 
@@ -154,7 +156,7 @@ impl PolyMesh {
                         .next()
                         .ok_or(format!("line {line_number}: missing vertex index a"))?
                         .parse()?;
-                    let _ = parts.next(); // Ignoring texture coordinate.
+                    let uva: Option<usize> = parts.next().and_then(|uv_str| uv_str.parse().ok());
                     let vna: Option<usize> = parts.next().and_then(|vn_str| vn_str.parse().ok());
 
                     let mut parts = tokens
@@ -166,7 +168,7 @@ impl PolyMesh {
                         .next()
                         .ok_or(format!("line {line_number}: missing vertex index b"))?
                         .parse()?;
-                    let _ = parts.next(); // Ignoring texture coordinate.
+                    let uvb: Option<usize> = parts.next().and_then(|uv_str| uv_str.parse().ok());
                     let vnb: Option<usize> = parts.next().and_then(|vn_str| vn_str.parse().ok());
 
                     let mut parts = tokens
@@ -178,7 +180,7 @@ impl PolyMesh {
                         .next()
                         .ok_or(format!("line {line_number}: missing vertex index c"))?
                         .parse()?;
-                    let _ = parts.next(); // Ignoring texture coordinate.
+                    let uvc: Option<usize> = parts.next().and_then(|uv_str| uv_str.parse().ok());
                     let vnc: Option<usize> = parts.next().and_then(|vn_str| vn_str.parse().ok());
 
                     // For now, all faces either have explicit vertex normals, or no normals.
@@ -191,17 +193,38 @@ impl PolyMesh {
                         None
                     };
 
+                    let uvs = if let (Some(uva), Some(uvb), Some(uvc)) = (uva, uvb, uvc) {
+                        Some([uva - 1, uvb - 1, uvc - 1])
+                    } else {
+                        eprintln!("warn: line {line_number}: face is missing a texture coordinate");
+                        None
+                    };
+
                     assert!(a >= 1);
                     assert!(b >= 1);
                     assert!(c >= 1);
 
                     mesh.triangles.push(Triangle {
                         vertices: [a - 1, b - 1, c - 1],
+                        uvs,
                         normals,
                     });
                 }
 
-                // "#...", "vt", "o", "s", "mtllib", etc.
+                // Texture UVs
+                Some("vt") => {
+                    let u: f32 = tokens
+                        .next()
+                        .ok_or("line {line_number}: expected value for u in vt entry")?
+                        .parse()?;
+                    let v: f32 = tokens
+                        .next()
+                        .ok_or("line {line_number}: expected value for v in vt entry")?
+                        .parse()?;
+                    mesh.uvs.push(vec2(u, 1.0 - v)); // Flip v because v=0 is bottom.
+                }
+
+                // "#...", "o", "s", "mtllib", etc.
                 Some(x) => {
                     if x.starts_with("#") {
                         // Handled here to include comments with no spaces e.g. "#acb123".
@@ -247,10 +270,18 @@ impl Shape for PolyMesh {
 
         for i in 0..self.triangles.len() {
             if let Some((t, beta, gamma)) = self.hit_triangle(i, ray, t_min, closest_t) {
+                let alpha = 1.0 - beta - gamma;
+                let uv = if let Some([a, b, c]) = self.triangles[i].uvs {
+                    let _uv = alpha * self.uvs[a] + beta * self.uvs[b] + gamma * self.uvs[c];
+                    Some((_uv[0], _uv[1]))
+                } else {
+                    None
+                };
+
                 closest_t = t;
                 closest_hit = Some(Hit {
                     t: closest_t,
-                    uv: None,
+                    uv,
                     point: ray.origin() + closest_t * ray.direction(),
                     normal: self.shading_normal(i, beta, gamma),
                     material: &self.material,
@@ -268,6 +299,7 @@ impl Default for PolyMesh {
             vertices: Default::default(),
             normals: Default::default(),
             triangles: Default::default(),
+            uvs: Default::default(),
             material: simple_diffuse(Color::from(0xff00ff)),
         }
     }
