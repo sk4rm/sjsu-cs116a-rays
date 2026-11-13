@@ -101,36 +101,27 @@ impl PolyMesh {
         let file = File::open(path)?;
         let reader = BufReader::new(file);
 
-        for (line_number, line) in reader.lines().enumerate() {
+        for (i, line) in reader.lines().enumerate() {
             let line = line?;
+            let line_number = i + 1;
             let mut tokens = line.split_whitespace();
 
             match tokens.next() {
-                Some("#") => continue, // Comment
-                None => {}             // EOF
+                None => {}
 
                 // Vertex
                 Some("v") => {
                     let x: f32 = tokens
                         .next()
-                        .ok_or(format!(
-                            "missing vertex position x in line {}",
-                            line_number + 1
-                        ))?
+                        .ok_or(format!("line {line_number}: missing vertex position x"))?
                         .parse()?;
                     let y: f32 = tokens
                         .next()
-                        .ok_or(format!(
-                            "missing vertex position y in line {}",
-                            line_number + 1
-                        ))?
+                        .ok_or(format!("line {line_number}: missing vertex position y"))?
                         .parse()?;
                     let z: f32 = tokens
                         .next()
-                        .ok_or(format!(
-                            "missing vertex position z in line {}",
-                            line_number + 1
-                        ))?
+                        .ok_or(format!("line {line_number}: missing vertex position z"))?
                         .parse()?;
                     mesh.vertices.push(vec3(x, y, z));
                 }
@@ -139,71 +130,53 @@ impl PolyMesh {
                 Some("vn") => {
                     let x: f32 = tokens
                         .next()
-                        .ok_or(format!(
-                            "missing vertex normal x in line {}",
-                            line_number + 1
-                        ))?
+                        .ok_or(format!("line {line_number}: missing vertex normal x"))?
                         .parse()?;
                     let y: f32 = tokens
                         .next()
-                        .ok_or(format!(
-                            "missing vertex normal y in line {}",
-                            line_number + 1
-                        ))?
+                        .ok_or(format!("line {line_number}: missing vertex normal y"))?
                         .parse()?;
                     let z: f32 = tokens
                         .next()
-                        .ok_or(format!(
-                            "missing vertex normal z in line {}",
-                            line_number + 1
-                        ))?
+                        .ok_or(format!("line {line_number}: missing vertex normal z"))?
                         .parse()?;
                     mesh.normals.push(vec3(x, y, z));
                 }
 
-                // Triangle
+                // Triangle / face
                 Some("f") => {
                     let mut parts = tokens
                         .next()
-                        .ok_or(format!("expected three members in line {}", line_number))?
+                        .ok_or(format!("line {line_number}: expected three members"))?
                         .split('/');
 
                     let a: usize = parts
                         .next()
-                        .ok_or(format!(
-                            "missing vertex index a in line {}",
-                            line_number + 1
-                        ))?
+                        .ok_or(format!("line {line_number}: missing vertex index a"))?
                         .parse()?;
                     let _ = parts.next(); // Ignoring texture coordinate.
                     let vna: Option<usize> = parts.next().and_then(|vn_str| vn_str.parse().ok());
 
                     let mut parts = tokens
                         .next()
-                        .ok_or(format!("expected three members in line {}", line_number))?
+                        .ok_or(format!("line {line_number}: expected three members"))?
                         .split('/');
 
                     let b: usize = parts
                         .next()
-                        .ok_or(format!(
-                            "missing vertex index b in line {}",
-                            line_number + 1
-                        ))?
+                        .ok_or(format!("line {line_number}: missing vertex index b"))?
                         .parse()?;
                     let _ = parts.next(); // Ignoring texture coordinate.
                     let vnb: Option<usize> = parts.next().and_then(|vn_str| vn_str.parse().ok());
 
                     let mut parts = tokens
                         .next()
-                        .ok_or(format!("expected three members in line {}", line_number))?
+                        .ok_or(format!("line {line_number}: expected three members"))?
                         .split('/');
 
                     let c: usize = parts
                         .next()
-                        .ok_or(format!(
-                            "missing vertex index c in line {}",
-                            line_number + 1
-                        ))?
+                        .ok_or(format!("line {line_number}: missing vertex index c"))?
                         .parse()?;
                     let _ = parts.next(); // Ignoring texture coordinate.
                     let vnc: Option<usize> = parts.next().and_then(|vn_str| vn_str.parse().ok());
@@ -213,8 +186,7 @@ impl PolyMesh {
                         Some([vna - 1, vnb - 1, vnc - 1])
                     } else {
                         eprintln!(
-                            "warn: face in line {} is missing a normal, whole mesh will be flat-shaded",
-                            line_number + 1
+                            "warn: line {line_number}: face is missing a normal, whole mesh will be flat-shaded"
                         );
                         None
                     };
@@ -229,8 +201,15 @@ impl PolyMesh {
                     });
                 }
 
-                // "vt", "o", "s", "mtllib", etc.
-                Some(x) => eprintln!("warn: unsupported type {x}"),
+                // "#...", "vt", "o", "s", "mtllib", etc.
+                Some(x) => {
+                    if x.starts_with("#") {
+                        // Handled here to include comments with no spaces e.g. "#acb123".
+                        continue;
+                    } else {
+                        eprintln!("warn: line {line_number}: unsupported type {x}")
+                    }
+                }
             }
         }
 
