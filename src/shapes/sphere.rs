@@ -40,7 +40,7 @@ impl Sphere {
 }
 
 impl Shape for Sphere {
-    fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
+    fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit<'_>> {
         let ec = ray.origin() - self.center;
         let a = ray.direction().dot(ray.direction()); // A
         let b = 2.0 * ray.direction().dot(ec); // B
@@ -70,7 +70,7 @@ impl Shape for Sphere {
             t,
             point,
             normal,
-            material: self.material,
+            material: &self.material,
         })
     }
 

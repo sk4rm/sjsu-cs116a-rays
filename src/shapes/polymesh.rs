@@ -241,7 +241,7 @@ impl Shape for PolyMesh {
         PolyMesh::transform(self, transformation);
     }
 
-    fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
+    fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit<'_>> {
         let mut closest_t = t_max;
         let mut closest_hit = None;
 
@@ -252,7 +252,7 @@ impl Shape for PolyMesh {
                     t: closest_t,
                     point: ray.origin() + closest_t * ray.direction(),
                     normal: self.shading_normal(i, beta, gamma),
-                    material: self.material,
+                    material: &self.material,
                 })
             }
         }

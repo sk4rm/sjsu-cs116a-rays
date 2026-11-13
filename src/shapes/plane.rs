@@ -48,7 +48,7 @@ impl Plane {
 }
 
 impl Shape for Plane {
-    fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit> {
+    fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit<'_>> {
         let dn = ray.direction().dot(self.normal);
         if dn.abs() < Plane::EPSILON {
             return None;
@@ -68,7 +68,7 @@ impl Shape for Plane {
             t,
             point: ray.lerp(t),
             normal: n,
-            material: self.material,
+            material: &self.material,
         })
     }
 
