@@ -216,6 +216,40 @@ pub fn refractive_stones() -> (Scene, Film) {
     (scene, film)
 }
 
+/// Step 7 checkpoint: the same three stones with dispersion switched on.
+pub fn dispersive_stones() -> (Scene, Film) {
+    let (mut scene, film) = refractive_stones();
+    scene.dispersion = true;
+    (scene, film)
+}
+
+/// The second before-and-after pair: the diamond up close, without dispersion...
+pub fn diamond_plain() -> (Scene, Film) {
+    let (mut scene, film) = refractive_stones();
+    scene.camera = diamond_closeup_camera(&film);
+    (scene, film)
+}
+
+/// ...and with it, from the same camera.
+pub fn diamond_fire() -> (Scene, Film) {
+    let (mut scene, film) = diamond_plain();
+    scene.dispersion = true;
+    (scene, film)
+}
+
+fn diamond_closeup_camera(film: &Film) -> Camera {
+    let (x, z) = MIDDLE_STONE;
+    Camera::new(
+        vec3(x, 1.7, z + 1.5),
+        vec3(x, 0.4, z),
+        Vec3::Y,
+        film.aspect_ratio(),
+        30.0,
+        0.001,
+        f32::INFINITY,
+    )
+}
+
 // Index of refraction and dispersion are the values gemology quotes for each stone.
 // The colour is what white light turns into after crossing the stone's full width once.
 

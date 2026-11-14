@@ -1,6 +1,6 @@
 use image::{DynamicImage, GenericImageView, Rgba32FImage};
 
-use crate::color::Color;
+use crate::{color::Color, spectrum::SODIUM_D_WAVELENGTH};
 
 pub fn simple_diffuse(color: Color) -> Material {
     Material {
@@ -49,6 +49,33 @@ pub struct Dielectric {
     pub dispersion: f32,
     /// Absorption coefficient per unit length, per colour channel. Zero is perfectly clear.
     pub absorption: Color,
+}
+
+impl Dielectric {
+    /// The index of refraction for light of the given wavelength in nanometres.
+    ///
+    /// Uses Cauchy's two-term equation n(lambda) = A + B / lambda^2, with A and B solved
+    /// from the two numbers gemology gives: `ior` and `dispersion`. Shorter (bluer)
+    /// wavelengths get a higher index, so they bend more.
+    pub fn ior_at(&self, wavelength: f32) -> f32 {
+        /// 1 / lambda^2 with lambda converted to micrometres, as Cauchy's equation is
+        /// usually written.
+        fn inverse_square(nanometres: f32) -> f32 {
+            let micrometres = nanometres / 1000.0;
+            1.0 / (micrometres * micrometres)
+        }
+
+        // Fraunhofer's G and B lines, the wavelengths gemological dispersion is measured between.
+        const VIOLET: f32 = 430.8;
+        const RED: f32 = 686.7;
+
+        // dispersion = n(violet) - n(red) = B * (1 / violet^2 - 1 / red^2)
+        let b = self.dispersion / (inverse_square(VIOLET) - inverse_square(RED));
+        // ior = n(sodium) = A + B / sodium^2
+        let a = self.ior - b * inverse_square(SODIUM_D_WAVELENGTH);
+
+        a + b * inverse_square(wavelength)
+    }
 }
 
 /// The default material is matte black: every field is zero or absent.
@@ -104,6 +131,40 @@ mod tests {
             (diamond.diffuse.r, diamond.diffuse.g, diamond.diffuse.b),
             (0.0, 0.0, 0.0)
         );
+    }
+
+    fn diamond() -> Dielectric {
+        Dielectric {
+            ior: 2.417,
+            dispersion: 0.044,
+            absorption: Color::BLACK,
+        }
+    }
+
+    #[test]
+    fn ior_at_the_sodium_line_is_the_quoted_index() {
+        assert!((diamond().ior_at(SODIUM_D_WAVELENGTH) - 2.417).abs() < 1e-5);
+    }
+
+    #[test]
+    fn diamond_bends_violet_more_than_red() {
+        let violet = diamond().ior_at(430.8);
+        let red = diamond().ior_at(686.7);
+
+        assert!((violet - 2.451).abs() < 0.001);
+        assert!((red - 2.407).abs() < 0.001);
+        assert!((violet - red - 0.044).abs() < 1e-5); // The dispersion, by definition.
+    }
+
+    #[test]
+    fn zero_dispersion_gives_every_wavelength_the_same_index() {
+        let glass = Dielectric {
+            ior: 1.5,
+            dispersion: 0.0,
+            absorption: Color::BLACK,
+        };
+        assert_eq!(glass.ior_at(400.0), 1.5);
+        assert_eq!(glass.ior_at(700.0), 1.5);
     }
 
     #[test]

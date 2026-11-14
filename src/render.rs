@@ -8,6 +8,7 @@ use crate::{
     ray::Ray,
     sampling::{Rng, jittered_offsets},
     shapes::{Hit, Shape},
+    spectrum::{SODIUM_D_WAVELENGTH, rgb_response, wavelength_triples},
 };
 
 use glam::Vec3;
@@ -26,6 +27,9 @@ pub struct Scene {
     /// Each pixel is the average of `sample_grid` x `sample_grid` jittered samples:
     /// 4 means 16 samples per pixel. 1 means a single sample through the pixel centre.
     pub sample_grid: u32,
+    /// Whether dielectrics with a `dispersion` split white light into colours. Every
+    /// camera ray is then traced three times, so the render takes three times as long.
+    pub dispersion: bool,
 }
 
 impl Scene {
@@ -48,6 +52,7 @@ impl Scene {
             background_top: None,
             ambient: 0.3,
             sample_grid: 1,
+            dispersion: false,
         }
     }
 
@@ -87,14 +92,48 @@ impl Scene {
         let mut rng = Rng::for_pixel(x, y);
         let offsets = jittered_offsets(self.sample_grid, &mut rng);
 
+        // With dispersion each camera ray is traced as three colours of light, and the
+        // exact wavelengths differ from sample to sample so that together they cover
+        // the whole spectrum.
+        let wavelengths = if self.dispersion {
+            wavelength_triples(offsets.len(), &mut rng)
+        } else {
+            vec![]
+        };
+
         let mut sum = Color::BLACK;
-        for offset in &offsets {
+        for (index, offset) in offsets.iter().enumerate() {
             let (s, t) = film.subpixel_to_st(x, y, *offset);
             let ray = self.camera.screen_to_ray(s, t);
-            sum += self.trace(ray, 0, 1.0);
+
+            sum += if self.dispersion {
+                self.trace_dispersed(ray, wavelengths[index])
+            } else {
+                // The wavelength the materials' indices of refraction are quoted for.
+                self.trace(ray, 0, 1.0, SODIUM_D_WAVELENGTH)
+            };
         }
 
         (1.0 / offsets.len() as f32) * sum
+    }
+
+    /// What a camera ray sees when dielectrics bend each wavelength differently.
+    ///
+    /// The ray is traced once per wavelength: one bluish, one greenish, one reddish. Each
+    /// result counts towards red, green and blue by how much its wavelength is worth
+    /// (`rgb_response`), and each channel is divided by its own total weight. If all three
+    /// traces saw the same colour, that colour comes back exactly, with no tint.
+    fn trace_dispersed(&self, ray: Ray, wavelengths: [f32; 3]) -> Color {
+        let mut sum = Color::BLACK;
+        let mut response_sum = Color::BLACK;
+
+        for wavelength in wavelengths {
+            let response = rgb_response(wavelength);
+            sum += response * self.trace(ray, 0, 1.0, wavelength);
+            response_sum += response;
+        }
+
+        sum / response_sum
     }
 
     /// The nearest surface the ray meets between `t_min` and `t_max`, if any.
@@ -120,7 +159,10 @@ impl Scene {
     ///
     /// `weight` is the fraction of this ray's colour that will reach the pixel, after
     /// every reflectance it has been multiplied by on the way back up the ray tree.
-    fn trace(&self, ray: Ray, depth: u32, weight: f32) -> Color {
+    ///
+    /// `wavelength` is the colour of the light in nanometres. It only changes how far
+    /// dielectrics bend the ray; the colour returned is still red, green and blue.
+    fn trace(&self, ray: Ray, depth: u32, weight: f32, wavelength: f32) -> Color {
         // A ray this deep or this faint cannot change the pixel visibly. Without the
         // weight test, two rays per hit would mean up to 2^MAX_DEPTH rays per pixel.
         if depth >= Self::MAX_DEPTH || weight < Self::MIN_WEIGHT {
@@ -140,7 +182,7 @@ impl Scene {
 
         match &hit.material.dielectric {
             Some(dielectric) => {
-                let color = self.shade_dielectric(&hit, dielectric, ray, depth, weight);
+                let color = self.shade_dielectric(&hit, dielectric, ray, depth, weight, wavelength);
                 if hit.front_face {
                     color
                 } else {
@@ -150,12 +192,12 @@ impl Scene {
                     transmittance(dielectric.absorption, hit.t) * color
                 }
             }
-            None => self.shade_opaque(&hit, ray, depth, weight),
+            None => self.shade_opaque(&hit, ray, depth, weight, wavelength),
         }
     }
 
     /// Local shading, blended with a mirror reflection if the material has one.
-    fn shade_opaque(&self, hit: &Hit, ray: Ray, depth: u32, weight: f32) -> Color {
+    fn shade_opaque(&self, hit: &Hit, ray: Ray, depth: u32, weight: f32, wavelength: f32) -> Color {
         let local = hit.material.emission + self.shade_local(hit, ray);
 
         let reflectivity = hit.material.reflectivity;
@@ -167,7 +209,7 @@ impl Scene {
             hit.point + Self::SHADOW_ACNE_EPSILON * hit.normal,
             reflect(ray.direction(), hit.normal),
         );
-        let reflection = self.trace(reflected, depth + 1, weight * reflectivity);
+        let reflection = self.trace(reflected, depth + 1, weight * reflectivity, wavelength);
 
         (1.0 - reflectivity) * local + reflectivity * reflection
     }
@@ -181,16 +223,19 @@ impl Scene {
         ray: Ray,
         depth: u32,
         weight: f32,
+        wavelength: f32,
     ) -> Color {
         let d = ray.direction();
         let n = hit.normal; // Points against the ray, see `Hit::facing`.
 
         // n1 is the index on the side the ray comes from, n2 on the side it goes into.
+        // The gem's index depends on the wavelength. That is all dispersion is.
         const AIR: f32 = 1.0;
+        let gem = dielectric.ior_at(wavelength);
         let (n1, n2) = if hit.front_face {
-            (AIR, dielectric.ior)
+            (AIR, gem)
         } else {
-            (dielectric.ior, AIR)
+            (gem, AIR)
         };
 
         // The reflected ray stays on the near side of the surface, so it starts a little
@@ -199,7 +244,7 @@ impl Scene {
         let Some(refracted_direction) = refract(d, n, n1 / n2) else {
             // Total internal reflection: nothing crosses, so the reflection keeps all the
             // energy. This is what bounces light around inside a gem.
-            return self.trace(reflected, depth + 1, weight);
+            return self.trace(reflected, depth + 1, weight, wavelength);
         };
         let refracted = Ray::new(
             hit.point - Self::SHADOW_ACNE_EPSILON * n,
@@ -215,8 +260,8 @@ impl Scene {
         let reflectance = schlick(cos_in_air, n1, n2);
         let transmittance = 1.0 - reflectance;
 
-        reflectance * self.trace(reflected, depth + 1, weight * reflectance)
-            + transmittance * self.trace(refracted, depth + 1, weight * transmittance)
+        reflectance * self.trace(reflected, depth + 1, weight * reflectance, wavelength)
+            + transmittance * self.trace(refracted, depth + 1, weight * transmittance, wavelength)
     }
 
     /// Ambient, Lambertian and Blinn-Phong shading from the point lights, with shadows.
@@ -345,7 +390,7 @@ mod tests {
 
     /// What a camera ray travelling along `ray` sees.
     fn color_along(scene: &Scene, ray: Ray) -> Color {
-        scene.trace(ray, 0, 1.0)
+        scene.trace(ray, 0, 1.0, SODIUM_D_WAVELENGTH)
     }
 
     fn ray_forward() -> Ray {
@@ -485,8 +530,11 @@ mod tests {
         let mut scene = unlit_scene();
         scene.add_shape(sphere_at(vec3(0.0, 0.0, -5.0), simple_diffuse(RED)));
 
-        assert_color(scene.trace(ray_forward(), 1, 1.0), RED);
-        assert_color(scene.trace(ray_forward(), 1, 0.001), BLUE); // The background.
+        assert_color(scene.trace(ray_forward(), 1, 1.0, SODIUM_D_WAVELENGTH), RED);
+        assert_color(
+            scene.trace(ray_forward(), 1, 0.001, SODIUM_D_WAVELENGTH),
+            BLUE,
+        ); // The background.
     }
 
     #[test]
@@ -496,7 +544,7 @@ mod tests {
 
         // Starting inside and skimming the surface: total internal reflection every time.
         let skimming = Ray::new(vec3(0.0, 0.9, 0.0), -Vec3::Z);
-        let color = scene.trace(skimming, 1, 1.0);
+        let color = scene.trace(skimming, 1, 1.0, SODIUM_D_WAVELENGTH);
         assert!(color.r.is_finite() && color.g.is_finite() && color.b.is_finite());
     }
 
@@ -670,5 +718,100 @@ mod tests {
                 assert_color(first.get_pixel_color(x, y), second.get_pixel_color(x, y));
             }
         }
+    }
+
+    #[test]
+    fn dispersion_adds_no_tint_where_nothing_disperses() {
+        let grey = 0.5 * Color::WHITE;
+        let mut scene = unlit_scene();
+        scene.sample_grid = 2;
+        scene.dispersion = true;
+        scene.add_shape(Plane {
+            point: vec3(0.0, 0.0, -5.0),
+            normal: Vec3::Z,
+            material: simple_diffuse(grey),
+        });
+
+        let mut film = Film::new(4, 4);
+        scene.render(&mut film);
+
+        for y in 0..4 {
+            for x in 0..4 {
+                assert_color(film.get_pixel_color(x, y), grey);
+            }
+        }
+    }
+
+    #[test]
+    fn a_dispersive_prism_bends_blue_light_further_than_red() {
+        let mut scene = unlit_scene();
+        scene.add_shape(sphere_at(
+            vec3(0.0, 0.0, -3.0),
+            dielectric(2.417, 0.044, CLEAR),
+        ));
+        // A wall far behind the sphere: red on the left of x = 0... which only matters
+        // for where each wavelength lands, so compare the hit points directly instead.
+        let off_centre = Ray::new(Vec3::ZERO, vec3(0.5, 0.0, -3.0).normalize());
+
+        // Follow the ray into the sphere by hand at two wavelengths.
+        let hit = scene.closest_hit(off_centre, 0.0, f32::INFINITY).unwrap();
+        let diamond = hit.material.dielectric.as_ref().unwrap();
+        let bend = |wavelength: f32| {
+            let eta = 1.0 / diamond.ior_at(wavelength);
+            let inside = refract(off_centre.direction(), hit.normal, eta).unwrap();
+            inside.angle_between(off_centre.direction())
+        };
+
+        assert!(bend(450.0) > bend(650.0));
+    }
+
+    #[test]
+    fn dispersion_colours_a_diamond_only_if_its_material_disperses() {
+        // How far apart the red and blue channels are, summed over a small render of a
+        // sphere in front of a black and white striped wall.
+        let colourfulness = |material: crate::material::Material| {
+            let mut scene = unlit_scene();
+            scene.background = Color::BLACK;
+            scene.sample_grid = 4;
+            scene.dispersion = true;
+            scene.add_shape(sphere_at(vec3(0.0, 0.0, -3.0), material));
+            for stripe in -5..=5 {
+                scene.add_shape(Sphere {
+                    center: vec3(2.0 * stripe as f32, 0.0, -12.0),
+                    radius: 0.5,
+                    material: emissive(Color::WHITE),
+                });
+            }
+
+            let mut film = Film::new(24, 24);
+            scene.render(&mut film);
+
+            let mut total = 0.0;
+            for y in 0..24 {
+                for x in 0..24 {
+                    let color = film.get_pixel_color(x, y);
+                    total += (color.r - color.b).abs();
+                }
+            }
+            total
+        };
+
+        let without = colourfulness(dielectric(2.417, 0.0, CLEAR));
+        let with = colourfulness(dielectric(2.417, 0.044, CLEAR));
+
+        // Without dispersion the three wavelengths follow the same path and agree.
+        assert!(without < 1e-3, "tinted by {without} without dispersion");
+        assert!(with > 0.05, "only {with} of colour with dispersion");
+    }
+
+    #[test]
+    fn dispersion_works_even_with_one_sample_per_pixel() {
+        let mut scene = unlit_scene();
+        scene.dispersion = true;
+        scene.add_shape(sphere_at(vec3(0.0, 0.0, -5.0), simple_diffuse(RED)));
+
+        let mut film = Film::new(1, 1);
+        scene.render(&mut film);
+        assert_color(film.get_pixel_color(0, 0), RED);
     }
 }

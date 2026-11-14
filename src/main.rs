@@ -11,6 +11,7 @@ mod render;
 mod sampling;
 mod scenes;
 mod shapes;
+mod spectrum;
 
 /// Renders the scene named by the first argument to `renders/<name>.png`.
 fn main() -> Result<(), Box<dyn Error>> {
@@ -23,9 +24,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         "tinted" => scenes::tinted_sphere(),
         "opaque" => scenes::opaque_stones(),
         "gems" => scenes::refractive_stones(),
+        "fire" => scenes::dispersive_stones(),
+        "diamond-plain" => scenes::diamond_plain(),
+        "diamond-fire" => scenes::diamond_fire(),
         _ => {
             return Err(format!(
-                "unknown scene '{name}', expected: earth, mirror, glass, tinted, opaque, gems"
+                "unknown scene '{name}', expected: earth, mirror, glass, tinted, opaque, gems, fire, diamond-plain, diamond-fire"
             )
             .into());
         }

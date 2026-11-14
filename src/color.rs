@@ -1,4 +1,4 @@
-use std::ops::{Add, AddAssign, Mul};
+use std::ops::{Add, AddAssign, Div, Mul};
 
 use glam::Vec3;
 use image::Rgba;
@@ -130,10 +130,45 @@ impl Mul for Color {
     }
 }
 
+impl Div for Color {
+    type Output = Color;
+
+    /// Divides channel by channel.
+    fn div(self, rhs: Self) -> Self::Output {
+        Color {
+            r: self.r / rhs.r,
+            g: self.g / rhs.g,
+            b: self.b / rhs.b,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use glam::vec3;
+
+    #[test]
+    fn dividing_colors_divides_each_channel_by_its_own_divisor() {
+        let sum = Color {
+            r: 1.0,
+            g: 3.0,
+            b: 2.0,
+        };
+        let weights = Color {
+            r: 2.0,
+            g: 3.0,
+            b: 8.0,
+        };
+        assert_color(
+            sum / weights,
+            Color {
+                r: 0.5,
+                g: 1.0,
+                b: 0.25,
+            },
+        );
+    }
 
     fn assert_vec(actual: Vec3, expected: Vec3) {
         assert!(
