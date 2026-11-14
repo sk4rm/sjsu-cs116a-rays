@@ -29,7 +29,9 @@ pub struct Hit<'a> {
     pub normal: Vec3,
     /// Whether the ray struck the outside of the surface.
     ///
-    /// Shapes report their outward normal and leave this `true`. `Scene::closest_hit`
+    /// Shapes report their outward normal and leave this `true`. (`Plane` is the
+    /// exception: it has no inside, so it always turns its normal towards the ray
+    /// itself and cannot be used as a dielectric.) `Scene::closest_hit`
     /// then calls [`Hit::facing`], which is the one place the real value is worked out.
     pub front_face: bool,
     pub material: &'a Material,

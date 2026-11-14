@@ -276,6 +276,13 @@ impl Shape for PolyMesh {
     }
 
     fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit<'_>> {
+        // One cheap test can rule out every triangle at once.
+        if let Some(bounds) = &self.bounding_sphere
+            && bounds.is_missed_by(ray)
+        {
+            return None;
+        }
+
         let mut closest_t = t_max;
         let mut closest_hit = None;
 
@@ -374,6 +381,30 @@ mod tests {
         assert!(after.distance(before + vec3(10.0, 0.0, 0.0)) < 1e-5);
         let ray = Ray::new(vec3(10.0, 0.0, 5.0), -Vec3::Z);
         assert!(mesh.hit(ray, 0.0, f32::INFINITY).is_some());
+    }
+
+    #[test]
+    fn hit_trusts_the_bounding_sphere_so_a_stale_one_hides_the_mesh() {
+        let mut mesh = triangle_mesh();
+        let through_the_triangle = Ray::new(vec3(0.0, 0.0, 5.0), -Vec3::Z);
+        assert!(mesh.hit(through_the_triangle, 0.0, f32::INFINITY).is_some());
+
+        // Moving vertices by hand leaves the sphere behind...
+        for vertex in &mut mesh.vertices {
+            vertex.x += 10.0;
+        }
+        let through_the_moved_triangle = Ray::new(vec3(10.0, 0.0, 5.0), -Vec3::Z);
+        assert!(
+            mesh.hit(through_the_moved_triangle, 0.0, f32::INFINITY)
+                .is_none()
+        );
+
+        // ...until it is told to catch up.
+        mesh.update_bounding_sphere();
+        assert!(
+            mesh.hit(through_the_moved_triangle, 0.0, f32::INFINITY)
+                .is_some()
+        );
     }
 
     #[test]

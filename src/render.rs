@@ -65,6 +65,8 @@ impl Scene {
     }
 
     pub fn render(&self, film: &mut Film) {
+        assert!(self.sample_grid >= 1, "a pixel needs at least one sample");
+
         // Rows are independent, so rayon hands them out to all the CPU cores. Threads
         // cannot share the film mutably, so each row is returned as a list of colours...
         let rows: Vec<Vec<Color>> = {
@@ -163,8 +165,10 @@ impl Scene {
     /// `wavelength` is the colour of the light in nanometres. It only changes how far
     /// dielectrics bend the ray; the colour returned is still red, green and blue.
     fn trace(&self, ray: Ray, depth: u32, weight: f32, wavelength: f32) -> Color {
-        // A ray this deep or this faint cannot change the pixel visibly. Without the
-        // weight test, two rays per hit would mean up to 2^MAX_DEPTH rays per pixel.
+        // Stop at rays this deep or this faint, and pretend they saw the background.
+        // Without the weight test, two rays per hit would mean up to 2^MAX_DEPTH rays
+        // per pixel. The cost is a little lost sparkle: a faint ray that would have
+        // reached a light panel twelve times brighter than white is dropped too.
         if depth >= Self::MAX_DEPTH || weight < Self::MIN_WEIGHT {
             return self.background_seen_by(ray);
         }
@@ -743,17 +747,16 @@ mod tests {
     }
 
     #[test]
-    fn a_dispersive_prism_bends_blue_light_further_than_red() {
+    fn a_diamond_bends_blue_light_further_than_red_where_it_enters() {
         let mut scene = unlit_scene();
         scene.add_shape(sphere_at(
             vec3(0.0, 0.0, -3.0),
             dielectric(2.417, 0.044, CLEAR),
         ));
-        // A wall far behind the sphere: red on the left of x = 0... which only matters
-        // for where each wavelength lands, so compare the hit points directly instead.
         let off_centre = Ray::new(Vec3::ZERO, vec3(0.5, 0.0, -3.0).normalize());
 
-        // Follow the ray into the sphere by hand at two wavelengths.
+        // Follow the ray into the sphere by hand at two wavelengths, using the same
+        // two calls `shade_dielectric` makes.
         let hit = scene.closest_hit(off_centre, 0.0, f32::INFINITY).unwrap();
         let diamond = hit.material.dielectric.as_ref().unwrap();
         let bend = |wavelength: f32| {
