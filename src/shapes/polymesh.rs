@@ -1,5 +1,6 @@
 use std::{
     error::Error,
+    fmt::Display,
     fs::File,
     io::{BufRead, BufReader},
     path::Path,
@@ -97,10 +98,10 @@ impl PolyMesh {
         Some((t, beta, gamma))
     }
 
-    pub fn load_obj(path: impl AsRef<Path>) -> Result<PolyMesh, Box<dyn Error>> {
+    pub fn load_obj(path: impl AsRef<Path> + Display) -> Result<PolyMesh, Box<dyn Error>> {
         let mut mesh = PolyMesh::default();
 
-        let file = File::open(path)?;
+        let file = File::open(&path)?;
         let reader = BufReader::new(file);
 
         for (i, line) in reader.lines().enumerate() {
@@ -115,15 +116,15 @@ impl PolyMesh {
                 Some("v") => {
                     let x: f32 = tokens
                         .next()
-                        .ok_or(format!("line {line_number}: missing vertex position x"))?
+                        .ok_or(format!("{path}:{line_number}: missing vertex position x"))?
                         .parse()?;
                     let y: f32 = tokens
                         .next()
-                        .ok_or(format!("line {line_number}: missing vertex position y"))?
+                        .ok_or(format!("{path}:{line_number}: missing vertex position y"))?
                         .parse()?;
                     let z: f32 = tokens
                         .next()
-                        .ok_or(format!("line {line_number}: missing vertex position z"))?
+                        .ok_or(format!("{path}:{line_number}: missing vertex position z"))?
                         .parse()?;
                     mesh.vertices.push(vec3(x, y, z));
                 }
@@ -147,79 +148,54 @@ impl PolyMesh {
 
                 // Triangle / face
                 Some("f") => {
-                    let mut parts = tokens
-                        .next()
-                        .ok_or(format!("line {line_number}: expected three members"))?
-                        .split('/');
+                    let mut corners = Vec::new();
+                    for token in tokens {
+                        let mut parts = token.split('/');
+                        let v: usize = parts
+                            .next()
+                            .ok_or(format!("{path}:{line_number}: missing vertex indices"))?
+                            .parse()?;
+                        let vt: Option<usize> = parts.next().and_then(|s| s.parse().ok());
+                        let vn: Option<usize> = parts.next().and_then(|s| s.parse().ok());
+                        corners.push((v - 1, vt.map(|i| i - 1), vn.map(|i| i - 1)));
+                    }
 
-                    let a: usize = parts
-                        .next()
-                        .ok_or(format!("line {line_number}: missing vertex index a"))?
-                        .parse()?;
-                    let uva: Option<usize> = parts.next().and_then(|uv_str| uv_str.parse().ok());
-                    let vna: Option<usize> = parts.next().and_then(|vn_str| vn_str.parse().ok());
-
-                    let mut parts = tokens
-                        .next()
-                        .ok_or(format!("line {line_number}: expected three members"))?
-                        .split('/');
-
-                    let b: usize = parts
-                        .next()
-                        .ok_or(format!("line {line_number}: missing vertex index b"))?
-                        .parse()?;
-                    let uvb: Option<usize> = parts.next().and_then(|uv_str| uv_str.parse().ok());
-                    let vnb: Option<usize> = parts.next().and_then(|vn_str| vn_str.parse().ok());
-
-                    let mut parts = tokens
-                        .next()
-                        .ok_or(format!("line {line_number}: expected three members"))?
-                        .split('/');
-
-                    let c: usize = parts
-                        .next()
-                        .ok_or(format!("line {line_number}: missing vertex index c"))?
-                        .parse()?;
-                    let uvc: Option<usize> = parts.next().and_then(|uv_str| uv_str.parse().ok());
-                    let vnc: Option<usize> = parts.next().and_then(|vn_str| vn_str.parse().ok());
-
-                    // For now, all faces either have explicit vertex normals, or no normals.
-                    let normals = if let (Some(vna), Some(vnb), Some(vnc)) = (vna, vnb, vnc) {
-                        Some([vna - 1, vnb - 1, vnc - 1])
-                    } else {
-                        eprintln!(
-                            "warn: line {line_number}: face is missing a normal, whole mesh will be flat-shaded"
+                    if corners.len() < 3 {
+                        return Err(
+                            format!("{path}:{line_number}: face needs at least 3 corners").into(),
                         );
-                        None
-                    };
+                    }
 
-                    let uvs = if let (Some(uva), Some(uvb), Some(uvc)) = (uva, uvb, uvc) {
-                        Some([uva - 1, uvb - 1, uvc - 1])
-                    } else {
-                        eprintln!("warn: line {line_number}: face is missing a texture coordinate");
-                        None
-                    };
+                    // Fan triangulation for quads.
+                    for i in 1..corners.len() - 1 {
+                        let (a, b, c) = (corners[0], corners[i], corners[i + 1]);
 
-                    assert!(a >= 1);
-                    assert!(b >= 1);
-                    assert!(c >= 1);
+                        let uvs = match (a.1, b.1, c.1) {
+                            (Some(vt_a), Some(vt_b), Some(vt_c)) => Some([vt_a, vt_b, vt_c]),
+                            _ => None,
+                        };
+                        let normals = match (a.2, b.2, c.2) {
+                            (Some(vn_a), Some(vn_b), Some(vn_c)) => Some([vn_a, vn_b, vn_c]),
+                            _ => None,
+                        };
 
-                    mesh.triangles.push(Triangle {
-                        vertices: [a - 1, b - 1, c - 1],
-                        uvs,
-                        normals,
-                    });
+                        mesh.triangles.push(Triangle {
+                            vertices: [a.0, b.0, c.0],
+                            uvs,
+                            normals,
+                        });
+                    }
                 }
 
                 // Texture UVs
                 Some("vt") => {
                     let u: f32 = tokens
                         .next()
-                        .ok_or("line {line_number}: expected value for u in vt entry")?
+                        .ok_or("{path}:{line_number}: expected value for u in vt entry")?
                         .parse()?;
                     let v: f32 = tokens
                         .next()
-                        .ok_or("line {line_number}: expected value for v in vt entry")?
+                        .ok_or("{path}:{line_number}: expected value for v in vt entry")?
                         .parse()?;
                     mesh.uvs.push(vec2(u, 1.0 - v)); // Flip v because v=0 is bottom.
                 }
@@ -230,7 +206,7 @@ impl PolyMesh {
                         // Handled here to include comments with no spaces e.g. "#acb123".
                         continue;
                     } else {
-                        eprintln!("warn: line {line_number}: unsupported type {x}")
+                        eprintln!("warn: {path}:{line_number}: unsupported type {x}")
                     }
                 }
             }

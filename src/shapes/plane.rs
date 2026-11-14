@@ -66,7 +66,7 @@ impl Shape for Plane {
 
         Some(Hit {
             t,
-            uv: todo!(),
+            uv: None,
             point: ray.lerp(t),
             normal: n,
             material: &self.material,
