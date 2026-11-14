@@ -69,6 +69,7 @@ impl Shape for Plane {
             uv: None,
             point: ray.lerp(t),
             normal: n,
+            front_face: true,
             material: &self.material,
         })
     }

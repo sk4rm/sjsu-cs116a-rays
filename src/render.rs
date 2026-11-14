@@ -53,6 +53,7 @@ impl Scene {
     }
 
     /// The nearest surface the ray meets between `t_min` and `t_max`, if any.
+    /// Its normal points against the ray and its `front_face` says which side was struck.
     fn closest_hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit<'_>> {
         let mut closest_t = t_max;
         let mut closest_hit = None;
@@ -64,7 +65,7 @@ impl Scene {
             }
         }
 
-        closest_hit
+        closest_hit.map(|hit| hit.facing(ray))
     }
 
     /// The colour of the light arriving along `ray`.

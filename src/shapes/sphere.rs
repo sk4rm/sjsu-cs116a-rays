@@ -81,6 +81,7 @@ impl Shape for Sphere {
             uv: Some((u, v)),
             point,
             normal,
+            front_face: true,
             material: &self.material,
         })
     }

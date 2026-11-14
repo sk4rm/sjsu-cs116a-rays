@@ -260,6 +260,7 @@ impl Shape for PolyMesh {
                     uv,
                     point: ray.origin() + closest_t * ray.direction(),
                     normal: self.shading_normal(i, beta, gamma),
+                    front_face: true,
                     material: &self.material,
                 })
             }

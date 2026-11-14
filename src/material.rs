@@ -17,6 +17,31 @@ pub fn mirror() -> Material {
     }
 }
 
+/// A transparent material that refracts light, such as glass or a gemstone.
+/// The colour comes from `absorption` alone, so `diffuse` stays black.
+pub fn dielectric(ior: f32, dispersion: f32, absorption: Color) -> Material {
+    Material {
+        dielectric: Some(Dielectric {
+            ior,
+            dispersion,
+            absorption,
+        }),
+        ..Default::default()
+    }
+}
+
+/// The optical properties of a transparent material.
+#[derive(Clone, Debug)]
+pub struct Dielectric {
+    /// Index of refraction at 589.3 nm (yellow sodium light), the wavelength gemology quotes.
+    pub ior: f32,
+    /// Gemological dispersion: the index at 430.8 nm minus the index at 686.7 nm.
+    /// Zero means every wavelength bends the same amount.
+    pub dispersion: f32,
+    /// Absorption coefficient per unit length, per colour channel. Zero is perfectly clear.
+    pub absorption: Color,
+}
+
 /// The default material is matte black: every field is zero or absent.
 #[derive(Clone, Debug, Default)]
 pub struct Material {
@@ -27,6 +52,8 @@ pub struct Material {
     /// Fraction of the colour that comes from the mirror reflection, from 0 to 1.
     /// The rest comes from the diffuse and specular shading.
     pub reflectivity: f32,
+    /// `Some` makes the material transparent; `None` leaves it opaque.
+    pub dielectric: Option<Dielectric>,
 }
 
 impl Material {
@@ -38,5 +65,44 @@ impl Material {
         } else {
             self.diffuse
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn simple_diffuse_is_opaque_and_matte() {
+        let clay = simple_diffuse(Color::OIL_3);
+        assert!(clay.dielectric.is_none());
+        assert_eq!(clay.reflectivity, 0.0);
+        assert_eq!(clay.diffuse.r, Color::OIL_3.r);
+    }
+
+    #[test]
+    fn dielectric_is_transparent_with_no_surface_colour() {
+        let clear = Color::BLACK; // Absorbs nothing.
+        let diamond = dielectric(2.417, 0.044, clear);
+
+        let optics = diamond.dielectric.expect("a dielectric is transparent");
+        assert_eq!(optics.ior, 2.417);
+        assert_eq!(optics.dispersion, 0.044);
+        assert_eq!(
+            (diamond.diffuse.r, diamond.diffuse.g, diamond.diffuse.b),
+            (0.0, 0.0, 0.0)
+        );
+    }
+
+    #[test]
+    fn struct_update_syntax_fills_in_the_fields_you_do_not_care_about() {
+        let shiny_red = Material {
+            diffuse: Color::from_rgb_hex(0xff0000),
+            specular: Color::WHITE,
+            phong_exponent: 50.0,
+            ..Default::default()
+        };
+        assert!(shiny_red.texture_image.is_none());
+        assert!(shiny_red.dielectric.is_none());
     }
 }
