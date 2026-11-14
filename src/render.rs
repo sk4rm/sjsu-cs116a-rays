@@ -1,3 +1,5 @@
+use glam::Vec3;
+
 use crate::{
     camera::Camera,
     color::Color,
@@ -43,25 +45,49 @@ impl Scene {
                 let (s, t) = film.pixel_to_st(x, y);
                 let ray = self.camera.screen_to_ray(s, t);
 
-                let mut closest_t = self.camera.far_clip;
-                let mut closest_hit = None;
-
-                for shape in &self.shapes {
-                    if let Some(hit) = shape.hit(ray, self.camera.near_clip, closest_t) {
-                        closest_t = hit.t;
-                        closest_hit = Some(hit);
-                    }
-                }
-
-                let pixel_color = if let Some(hit) = closest_hit {
-                    self.shade_pixel(hit)
-                } else {
-                    self.background
-                };
-
-                film.set_pixel_color(x, y, pixel_color);
+                film.set_pixel_color(x, y, self.trace(ray, 3));
             }
         }
+    }
+
+    fn trace(&self, ray: Ray, depth: u32) -> Color {
+        let Some(closest_hit) = self.closest_hit(ray) else {
+            return self.background;
+        };
+
+        if depth == 0 {
+            return self.shade_pixel(closest_hit);
+        }
+
+        let incident_direction = (closest_hit.point - ray.origin()).normalize();
+        let reflected_origin = closest_hit.point + Self::SHADOW_ACNE_EPSILON * closest_hit.normal;
+        let reflected_direction = Self::reflect(incident_direction, closest_hit.normal);
+        let reflected_ray = Ray::new(reflected_origin, reflected_direction);
+        let reflectivity = closest_hit.material.reflectivity;
+
+        Color::mix(
+            self.shade_pixel(closest_hit),
+            self.trace(reflected_ray, depth - 1),
+            reflectivity,
+        )
+    }
+
+    fn closest_hit(&self, ray: Ray) -> Option<Hit<'_>> {
+        let mut closest_t = self.camera.far_clip;
+        let mut closest_hit = None;
+
+        for shape in &self.shapes {
+            if let Some(hit) = shape.hit(ray, self.camera.near_clip, closest_t) {
+                closest_t = hit.t;
+                closest_hit = Some(hit);
+            }
+        }
+
+        closest_hit
+    }
+
+    fn reflect(d: Vec3, n: Vec3) -> Vec3 {
+        d - 2.0 * d.dot(n) * n
     }
 
     fn shade_pixel(&self, hit: Hit) -> Color {

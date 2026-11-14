@@ -7,9 +7,9 @@ use crate::{
     color::Color,
     film::Film,
     light::Light,
-    material::simple_diffuse,
+    material::{Material, simple_diffuse, simple_mirror},
     render::Scene,
-    shapes::{PolyMesh, Sphere},
+    shapes::{Plane, PolyMesh, Sphere},
 };
 
 pub fn earth() -> Result<(Scene, Film), Box<dyn Error>> {
@@ -92,4 +92,57 @@ pub fn earth() -> Result<(Scene, Film), Box<dyn Error>> {
     let film = Film::new(1024, 768);
 
     Ok((scene, film))
+}
+
+pub fn mirror_sphere() -> (Scene, Film) {
+    let film = Film::new(800, 600);
+    let camera = Camera::new(
+        vec3(0.0, 1.6, 6.0),
+        vec3(0.0, 0.8, 0.0),
+        Vec3::Y,
+        film.aspect_ratio(),
+        40.0,
+        0.001,
+        f32::INFINITY,
+    );
+    let mut scene = Scene::new(camera);
+
+    scene.add_light(Light {
+        position: vec3(-4.0, 6.0, 5.0),
+        color: Color::WHITE,
+        intensity: 0.8,
+    });
+
+    let floor = Plane {
+        point: Vec3::ZERO,
+        normal: Vec3::Y,
+        material: simple_diffuse(Color::OIL_3),
+    };
+    scene.add_shape(floor);
+
+    scene.add_shape(Sphere {
+        center: vec3(0.0, 1.0, 0.0),
+        radius: 1.0,
+        material: simple_mirror(),
+    });
+    scene.add_shape(Sphere {
+        center: vec3(-1.8, 0.6, 0.8),
+        radius: 0.6,
+        material: simple_diffuse(Color::OIL_2),
+    });
+    scene.add_shape(Sphere {
+        center: vec3(1.8, 0.6, 0.8),
+        radius: 0.6,
+        material: simple_diffuse(Color::OIL_5),
+    });
+
+    (scene, film)
+}
+
+fn floor(material: Material) -> Plane {
+    Plane {
+        point: Vec3::ZERO,
+        normal: Vec3::Y,
+        material,
+    }
 }

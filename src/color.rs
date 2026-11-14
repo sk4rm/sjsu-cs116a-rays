@@ -37,6 +37,10 @@ impl Color {
             b: (hex & 0xff) as f32 / 255.0,
         }
     }
+
+    pub fn mix(a: Color, b: Color, t: f32) -> Color {
+        (1.0 - t) * a + t * b
+    }
 }
 
 impl From<Color> for image::Rgba<u8> {
