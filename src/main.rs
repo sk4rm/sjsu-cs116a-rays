@@ -18,7 +18,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (scene, mut film) = match name.as_str() {
         "earth" => scenes::earth()?,
         "mirror" => scenes::mirror_sphere(),
-        _ => return Err(format!("unknown scene '{name}', expected: earth, mirror").into()),
+        "glass" => scenes::glass_sphere(),
+        _ => return Err(format!("unknown scene '{name}', expected: earth, mirror, glass").into()),
     };
 
     scene.render(&mut film);

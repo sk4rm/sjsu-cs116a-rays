@@ -10,7 +10,7 @@ use crate::{
     color::Color,
     film::Film,
     light::Light,
-    material::{Material, mirror, simple_diffuse},
+    material::{Material, dielectric, mirror, simple_diffuse},
     render::Scene,
     shapes::{Plane, PolyMesh, Sphere},
 };
@@ -130,6 +130,52 @@ pub fn mirror_sphere() -> (Scene, Film) {
     scene.add_shape(Sphere {
         center: vec3(1.8, 0.6, 0.8),
         radius: 0.6,
+        material: simple_diffuse(Color::OIL_5),
+    });
+
+    (scene, film)
+}
+
+/// Step 3 checkpoint: a glass sphere in front of two matte ones. Seen through the glass
+/// the scene is upside down and mirrored: the floor is on top and the spheres swap sides.
+pub fn glass_sphere() -> (Scene, Film) {
+    let clear = Color::BLACK; // An absorption of zero.
+    glass_sphere_with(dielectric(1.5, 0.0, clear))
+}
+
+fn glass_sphere_with(glass: Material) -> (Scene, Film) {
+    let film = Film::new(800, 600);
+    let camera = Camera::new(
+        vec3(0.0, 1.6, 6.0),
+        vec3(0.0, 0.9, 0.0),
+        Vec3::Y,
+        film.aspect_ratio(),
+        40.0,
+        0.001,
+        f32::INFINITY,
+    );
+    let mut scene = Scene::new(camera);
+
+    scene.add_light(Light {
+        position: vec3(-4.0, 6.0, 5.0),
+        color: Color::WHITE,
+        intensity: 0.8,
+    });
+
+    scene.add_shape(floor(simple_diffuse(Color::OIL_3)));
+    scene.add_shape(Sphere {
+        center: vec3(0.0, 1.0, 1.0),
+        radius: 1.0,
+        material: glass,
+    });
+    scene.add_shape(Sphere {
+        center: vec3(-1.6, 0.7, -2.5),
+        radius: 0.7,
+        material: simple_diffuse(Color::OIL_2),
+    });
+    scene.add_shape(Sphere {
+        center: vec3(1.6, 0.7, -2.5),
+        radius: 0.7,
         material: simple_diffuse(Color::OIL_5),
     });
 

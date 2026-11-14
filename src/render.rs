@@ -3,7 +3,8 @@ use crate::{
     color::Color,
     film::Film,
     light::Light,
-    optics::reflect,
+    material::Dielectric,
+    optics::{reflect, refract, schlick},
     ray::Ray,
     shapes::{Hit, Shape},
 };
@@ -23,6 +24,9 @@ impl Scene {
 
     /// The longest chain of bounces followed before giving up and returning the background.
     const MAX_DEPTH: u32 = 5;
+
+    /// A ray contributing less than this fraction of the pixel is not traced.
+    const MIN_WEIGHT: f32 = 0.01;
 
     pub fn new(camera: Camera) -> Self {
         Self {
@@ -47,7 +51,7 @@ impl Scene {
             for x in 0..film.width() {
                 let (s, t) = film.pixel_to_st(x, y);
                 let ray = self.camera.screen_to_ray(s, t);
-                film.set_pixel_color(x, y, self.trace(ray, 0));
+                film.set_pixel_color(x, y, self.trace(ray, 0, 1.0));
             }
         }
     }
@@ -70,10 +74,15 @@ impl Scene {
 
     /// The colour of the light arriving along `ray`.
     ///
-    /// `depth` counts the bounces so far: 0 for a ray from the camera, 1 for the ray
-    /// spawned where that one hit a mirror, and so on. This is Whitted's recursion.
-    fn trace(&self, ray: Ray, depth: u32) -> Color {
-        if depth >= Self::MAX_DEPTH {
+    /// `depth` counts the bounces so far: 0 for a ray from the camera, 1 for a ray
+    /// spawned where that one hit something, and so on. This is Whitted's recursion.
+    ///
+    /// `weight` is the fraction of this ray's colour that will reach the pixel, after
+    /// every reflectance it has been multiplied by on the way back up the ray tree.
+    fn trace(&self, ray: Ray, depth: u32, weight: f32) -> Color {
+        // A ray this deep or this faint cannot change the pixel visibly. Without the
+        // weight test, two rays per hit would mean up to 2^MAX_DEPTH rays per pixel.
+        if depth >= Self::MAX_DEPTH || weight < Self::MIN_WEIGHT {
             return self.background;
         }
 
@@ -88,7 +97,15 @@ impl Scene {
             return self.background;
         };
 
-        let local = self.shade_local(&hit, ray);
+        match &hit.material.dielectric {
+            Some(dielectric) => self.shade_dielectric(&hit, dielectric, ray, depth, weight),
+            None => self.shade_opaque(&hit, ray, depth, weight),
+        }
+    }
+
+    /// Local shading, blended with a mirror reflection if the material has one.
+    fn shade_opaque(&self, hit: &Hit, ray: Ray, depth: u32, weight: f32) -> Color {
+        let local = self.shade_local(hit, ray);
 
         let reflectivity = hit.material.reflectivity;
         if reflectivity == 0.0 {
@@ -99,7 +116,56 @@ impl Scene {
             hit.point + Self::SHADOW_ACNE_EPSILON * hit.normal,
             reflect(ray.direction(), hit.normal),
         );
-        (1.0 - reflectivity) * local + reflectivity * self.trace(reflected, depth + 1)
+        let reflection = self.trace(reflected, depth + 1, weight * reflectivity);
+
+        (1.0 - reflectivity) * local + reflectivity * reflection
+    }
+
+    /// A transparent surface splits the ray in two: L = R * reflected + (1 - R) * refracted,
+    /// where R is the Fresnel reflectance.
+    fn shade_dielectric(
+        &self,
+        hit: &Hit,
+        dielectric: &Dielectric,
+        ray: Ray,
+        depth: u32,
+        weight: f32,
+    ) -> Color {
+        let d = ray.direction();
+        let n = hit.normal; // Points against the ray, see `Hit::facing`.
+
+        // n1 is the index on the side the ray comes from, n2 on the side it goes into.
+        const AIR: f32 = 1.0;
+        let (n1, n2) = if hit.front_face {
+            (AIR, dielectric.ior)
+        } else {
+            (dielectric.ior, AIR)
+        };
+
+        // The reflected ray stays on the near side of the surface, so it starts a little
+        // above it. The refracted ray crosses, so it starts a little below.
+        let reflected = Ray::new(hit.point + Self::SHADOW_ACNE_EPSILON * n, reflect(d, n));
+        let Some(refracted_direction) = refract(d, n, n1 / n2) else {
+            // Total internal reflection: nothing crosses, so the reflection keeps all the
+            // energy. This is what bounces light around inside a gem.
+            return self.trace(reflected, depth + 1, weight);
+        };
+        let refracted = Ray::new(
+            hit.point - Self::SHADOW_ACNE_EPSILON * n,
+            refracted_direction,
+        );
+
+        // Schlick wants the angle on the side with the lower index, which is the air side.
+        let cos_in_air = if hit.front_face {
+            -d.dot(n)
+        } else {
+            -refracted_direction.dot(n)
+        };
+        let reflectance = schlick(cos_in_air, n1, n2);
+        let transmittance = 1.0 - reflectance;
+
+        reflectance * self.trace(reflected, depth + 1, weight * reflectance)
+            + transmittance * self.trace(refracted, depth + 1, weight * transmittance)
     }
 
     /// Ambient, Lambertian and Blinn-Phong shading from the point lights, with shadows.
@@ -154,7 +220,7 @@ impl Scene {
 mod tests {
     use super::*;
     use crate::{
-        material::{mirror, simple_diffuse},
+        material::{dielectric, mirror, simple_diffuse},
         shapes::{Plane, Sphere},
     };
     use glam::{Vec3, vec3};
@@ -181,6 +247,11 @@ mod tests {
         scene
     }
 
+    /// What a camera ray travelling along `ray` sees.
+    fn color_along(scene: &Scene, ray: Ray) -> Color {
+        scene.trace(ray, 0, 1.0)
+    }
+
     fn ray_forward() -> Ray {
         Ray::new(Vec3::ZERO, -Vec3::Z)
     }
@@ -196,7 +267,7 @@ mod tests {
     #[test]
     fn a_ray_that_hits_nothing_returns_the_background() {
         let scene = unlit_scene();
-        assert_color(scene.trace(ray_forward(), 0), BLUE);
+        assert_color(color_along(&scene, ray_forward()), BLUE);
     }
 
     #[test]
@@ -207,7 +278,7 @@ mod tests {
 
         let hit = scene.closest_hit(ray_forward(), 0.0, 100.0).unwrap();
         assert!((hit.t - 4.0).abs() < 1e-4);
-        assert_color(scene.trace(ray_forward(), 0), RED);
+        assert_color(color_along(&scene, ray_forward()), RED);
     }
 
     #[test]
@@ -227,7 +298,7 @@ mod tests {
         });
         scene.add_shape(sphere_at(vec3(0.0, 0.0, 5.0), simple_diffuse(RED)));
 
-        assert_color(scene.trace(ray_forward(), 0), RED);
+        assert_color(color_along(&scene, ray_forward()), RED);
     }
 
     #[test]
@@ -243,7 +314,7 @@ mod tests {
         scene.add_shape(sphere_at(vec3(0.0, 0.0, 5.0), simple_diffuse(RED)));
 
         let pink = 0.5 * Color::WHITE + 0.5 * RED;
-        assert_color(scene.trace(ray_forward(), 0), pink);
+        assert_color(color_along(&scene, ray_forward()), pink);
     }
 
     #[test]
@@ -257,7 +328,7 @@ mod tests {
             });
         }
 
-        assert_color(scene.trace(ray_forward(), 0), BLUE);
+        assert_color(color_along(&scene, ray_forward()), BLUE);
     }
 
     #[test]
@@ -270,5 +341,66 @@ mod tests {
 
         assert_color(film.get_pixel_color(1, 1), RED); // The sphere is dead ahead.
         assert_color(film.get_pixel_color(0, 0), BLUE); // The corners miss it.
+    }
+
+    const CLEAR: Color = Color::BLACK; // An absorption of zero.
+
+    #[test]
+    fn a_sphere_with_the_index_of_air_is_invisible() {
+        let mut scene = unlit_scene();
+        scene.add_shape(sphere_at(vec3(0.0, 0.0, -3.0), dielectric(1.0, 0.0, CLEAR)));
+        scene.add_shape(sphere_at(vec3(0.0, 0.0, -10.0), simple_diffuse(RED)));
+
+        assert_color(color_along(&scene, ray_forward()), RED);
+    }
+
+    #[test]
+    fn glass_seen_head_on_mostly_transmits_and_reflects_a_little() {
+        let mut scene = unlit_scene(); // The background behind the camera is blue.
+        scene.add_shape(sphere_at(vec3(0.0, 0.0, -3.0), dielectric(1.5, 0.0, CLEAR)));
+        scene.add_shape(sphere_at(vec3(0.0, 0.0, -10.0), simple_diffuse(RED)));
+
+        // Each of the two surfaces reflects 4% (Schlick at normal incidence).
+        let color = color_along(&scene, ray_forward());
+        assert!(color.r > 0.9 && color.r < 1.0, "red was {}", color.r);
+        assert!(color.b > 0.03 && color.b < 0.1, "blue was {}", color.b);
+    }
+
+    #[test]
+    fn a_glass_sphere_shows_the_scene_behind_it_upside_down() {
+        let mut scene = unlit_scene();
+        scene.add_shape(sphere_at(vec3(0.0, 0.0, -3.0), dielectric(1.5, 0.0, CLEAR)));
+        // A red floor far below: only a ray bent downwards can see it.
+        scene.add_shape(Plane {
+            point: vec3(0.0, -50.0, 0.0),
+            normal: Vec3::Y,
+            material: simple_diffuse(RED),
+        });
+
+        let through_the_top_half = Ray::new(Vec3::ZERO, vec3(0.0, 0.6, -3.0).normalize());
+        let through_the_bottom_half = Ray::new(Vec3::ZERO, vec3(0.0, -0.6, -3.0).normalize());
+
+        assert!(color_along(&scene, through_the_top_half).r > 0.8);
+        assert!(color_along(&scene, through_the_bottom_half).r < 0.2);
+    }
+
+    #[test]
+    fn a_ray_too_faint_to_matter_is_not_traced() {
+        let mut scene = unlit_scene();
+        scene.add_shape(sphere_at(vec3(0.0, 0.0, -5.0), simple_diffuse(RED)));
+
+        assert_color(scene.trace(ray_forward(), 1, 1.0), RED);
+        assert_color(scene.trace(ray_forward(), 1, 0.001), BLUE); // The background.
+    }
+
+    #[test]
+    fn light_trapped_inside_a_diamond_sphere_still_terminates() {
+        let mut scene = unlit_scene();
+        scene.add_shape(sphere_at(Vec3::ZERO, dielectric(2.417, 0.0, CLEAR)));
+
+        // Starting inside and skimming the surface: total internal reflection every time.
+        let skimming = Ray::new(vec3(0.0, 0.9, 0.0), -Vec3::Z);
+        let color = scene.trace(skimming, 1, 1.0);
+        assert!(color.r.is_finite() && color.g.is_finite() && color.b.is_finite());
     }
 }
