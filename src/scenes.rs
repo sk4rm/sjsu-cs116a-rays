@@ -13,7 +13,7 @@ use crate::{
     material::{Material, dielectric, mirror, simple_diffuse},
     optics::absorption_for,
     render::Scene,
-    shapes::{Plane, PolyMesh, Sphere},
+    shapes::{BrilliantCut, Plane, PolyMesh, Sphere},
 };
 
 /// Stage four: the Earth with a starfield, the moon and a chicken.
@@ -192,6 +192,66 @@ fn glass_sphere_with(glass: Material) -> (Scene, Film) {
     });
 
     (scene, film)
+}
+
+/// Step 5 checkpoint, and the "before" image: three brilliant cuts with matte materials.
+pub fn opaque_stones() -> (Scene, Film) {
+    let (mut scene, film) = stone_table();
+
+    scene.add_shape(brilliant(simple_diffuse(Color::OIL_5), LEFT_STONE));
+    scene.add_shape(brilliant(simple_diffuse(Color::OIL_1), MIDDLE_STONE));
+    scene.add_shape(brilliant(simple_diffuse(Color::OIL_4), RIGHT_STONE));
+
+    (scene, film)
+}
+
+// Where each stone stands on the floor, as (x, z). The stones are 1 unit across.
+const LEFT_STONE: (f32, f32) = (-1.25, -0.3);
+const MIDDLE_STONE: (f32, f32) = (0.0, 0.3);
+const RIGHT_STONE: (f32, f32) = (1.25, -0.3);
+
+/// The floor, camera and lights shared by every gemstone render, so that the
+/// before-and-after images line up exactly.
+fn stone_table() -> (Scene, Film) {
+    let film = Film::new(960, 540);
+    let camera = Camera::new(
+        vec3(0.0, 2.3, 3.4),
+        vec3(0.0, 0.3, 0.0),
+        Vec3::Y,
+        film.aspect_ratio(),
+        35.0,
+        0.001,
+        f32::INFINITY,
+    );
+    let mut scene = Scene::new(camera);
+
+    scene.add_light(Light {
+        position: vec3(-3.0, 5.0, 3.0),
+        color: Color::WHITE,
+        intensity: 0.6,
+    });
+    scene.add_light(Light {
+        position: vec3(4.0, 4.0, 1.0),
+        color: Color::WHITE,
+        intensity: 0.3,
+    });
+
+    scene.add_shape(floor(simple_diffuse(Color::OIL_3)));
+
+    (scene, film)
+}
+
+/// A brilliant cut 1 unit across, table up, standing on its culet at (x, z) on the floor.
+fn brilliant(material: Material, (x, z): (f32, f32)) -> PolyMesh {
+    let cut = BrilliantCut::default();
+    let mut stone = cut.mesh();
+    stone.material = material;
+
+    // The generator puts the top of the girdle at y = 0, so the culet is below the floor.
+    let culet_depth = cut.girdle_thickness + cut.pavilion_depth();
+    stone.transform(Mat4::from_translation(vec3(x, culet_depth, z)));
+
+    stone
 }
 
 /// An infinite floor at y = 0.

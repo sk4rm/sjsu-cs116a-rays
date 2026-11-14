@@ -1,9 +1,11 @@
+mod gem;
 mod plane;
 mod polymesh;
 mod sphere;
 
 #[allow(unused_imports)]
 pub use {
+    gem::BrilliantCut,
     plane::Plane,
     polymesh::{PolyMesh, Triangle},
     sphere::Sphere,
