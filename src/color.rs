@@ -3,7 +3,7 @@ use std::ops::{Add, AddAssign, Mul};
 use glam::Vec3;
 use image::Rgba;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Color {
     pub r: f32,
     pub g: f32,

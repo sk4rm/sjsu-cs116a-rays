@@ -5,18 +5,28 @@ use crate::color::Color;
 pub fn simple_diffuse(color: Color) -> Material {
     Material {
         diffuse: color,
-        specular: Color::BLACK,
-        phong_exponent: 0.0,
-        texture_image: None,
+        ..Default::default()
     }
 }
 
-#[derive(Clone, Debug)]
+/// A surface that shows only the reflection of its surroundings.
+pub fn mirror() -> Material {
+    Material {
+        reflectivity: 1.0,
+        ..Default::default()
+    }
+}
+
+/// The default material is matte black: every field is zero or absent.
+#[derive(Clone, Debug, Default)]
 pub struct Material {
     pub diffuse: Color,
     pub specular: Color,
     pub phong_exponent: f32,
     pub texture_image: Option<DynamicImage>,
+    /// Fraction of the colour that comes from the mirror reflection, from 0 to 1.
+    /// The rest comes from the diffuse and specular shading.
+    pub reflectivity: f32,
 }
 
 impl Material {

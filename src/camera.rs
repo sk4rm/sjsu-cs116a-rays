@@ -87,7 +87,8 @@ impl Camera {
         direction += s * self.viewport_width * self.right();
         direction += t * self.viewport_height * self.up();
 
-        Ray::new(self.origin, direction)
+        // Unit length, so a hit's `t` is the distance travelled along the ray.
+        Ray::new(self.origin, direction.normalize())
     }
 }
 
@@ -125,17 +126,26 @@ mod tests {
         let camera = camera(0.1, 10.0);
         assert_vec(
             camera.screen_to_ray(0.0, 0.0).direction(),
-            vec3(-2.0, -1.0, -1.0),
+            vec3(-2.0, -1.0, -1.0).normalize(),
         );
         assert_vec(
             camera.screen_to_ray(1.0, 1.0).direction(),
-            vec3(2.0, 1.0, -1.0),
+            vec3(2.0, 1.0, -1.0).normalize(),
         );
         let narrow = Camera::new(Vec3::ZERO, -Vec3::Z, Vec3::Y, 1.0, 60.0, 0.1, 10.0);
         assert_vec(
             narrow.screen_to_ray(1.0, 1.0).direction(),
-            vec3(1.0 / 3.0_f32.sqrt(), 1.0 / 3.0_f32.sqrt(), -1.0),
+            vec3(1.0 / 3.0_f32.sqrt(), 1.0 / 3.0_f32.sqrt(), -1.0).normalize(),
         );
+    }
+
+    #[test]
+    fn camera_rays_have_unit_length_directions() {
+        let camera = camera(0.1, 10.0);
+        for (s, t) in [(0.0, 0.0), (0.5, 0.5), (1.0, 0.25)] {
+            let length = camera.screen_to_ray(s, t).direction().length();
+            assert!((length - 1.0).abs() < 1e-6, "length was {length}");
+        }
     }
 
     #[test]
