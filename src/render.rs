@@ -9,11 +9,16 @@ use crate::{
     shapes::{Hit, Shape},
 };
 
+use glam::Vec3;
+
 pub struct Scene {
     pub shapes: Vec<Box<dyn Shape>>,
     pub lights: Vec<Light>,
     pub camera: Camera,
     pub background: Color,
+    /// The background colour straight up. When set, the background is a gradient from
+    /// `background` (straight down) to this; when `None` it is `background` everywhere.
+    pub background_top: Option<Color>,
     /// Fraction of the surface colour that is visible without any light.
     pub ambient: f32,
 }
@@ -23,7 +28,8 @@ impl Scene {
     const SHADOW_ACNE_EPSILON: f32 = 0.001;
 
     /// The longest chain of bounces followed before giving up and returning the background.
-    const MAX_DEPTH: u32 = 5;
+    /// Light bounces around inside a diamond many times before it finds a way out.
+    const MAX_DEPTH: u32 = 12;
 
     /// A ray contributing less than this fraction of the pixel is not traced.
     const MIN_WEIGHT: f32 = 0.01;
@@ -34,6 +40,7 @@ impl Scene {
             lights: vec![],
             camera,
             background: Color::OIL_6,
+            background_top: None,
             ambient: 0.3,
         }
     }
@@ -83,7 +90,7 @@ impl Scene {
         // A ray this deep or this faint cannot change the pixel visibly. Without the
         // weight test, two rays per hit would mean up to 2^MAX_DEPTH rays per pixel.
         if depth >= Self::MAX_DEPTH || weight < Self::MIN_WEIGHT {
-            return self.background;
+            return self.background_seen_by(ray);
         }
 
         // Only camera rays are clipped. A bounced ray already starts just off a surface.
@@ -94,7 +101,7 @@ impl Scene {
         };
 
         let Some(hit) = self.closest_hit(ray, t_min, t_max) else {
-            return self.background;
+            return self.background_seen_by(ray);
         };
 
         match &hit.material.dielectric {
@@ -115,7 +122,7 @@ impl Scene {
 
     /// Local shading, blended with a mirror reflection if the material has one.
     fn shade_opaque(&self, hit: &Hit, ray: Ray, depth: u32, weight: f32) -> Color {
-        let local = self.shade_local(hit, ray);
+        let local = hit.material.emission + self.shade_local(hit, ray);
 
         let reflectivity = hit.material.reflectivity;
         if reflectivity == 0.0 {
@@ -193,19 +200,10 @@ impl Scene {
         let view_direction = -ray.direction();
 
         for light in &self.lights {
-            let light_coefficient = light.intensity * light.color;
-
             // Shadows.
             let elevated_point = hit.point + Self::SHADOW_ACNE_EPSILON * hit.normal;
-            let light_direction = (light.position - elevated_point).normalize();
-            let light_distance = (light.position - elevated_point).length();
-            let shadow_check = Ray::new(elevated_point, light_direction);
-            let is_blocked = self
-                .closest_hit(shadow_check, 0.0, light_distance)
-                .is_some();
-            if is_blocked {
-                continue;
-            }
+            let light_coefficient =
+                self.light_reaching(elevated_point, light) * (light.intensity * light.color);
 
             // Lambertian diffuse shading.
             let light_direction = (light.position - hit.point).normalize();
@@ -224,13 +222,65 @@ impl Scene {
 
         color
     }
+
+    /// The fraction of a light's colour that arrives at `point`: white if nothing is in
+    /// the way, black behind an opaque shape, and tinted behind a transparent one.
+    ///
+    /// This is an approximation. Real light bends as it passes through a gem and lands
+    /// somewhere else as a bright caustic. Here the shadow ray carries straight on and is
+    /// only dimmed, which gives a soft coloured shadow instead of a solid black one.
+    fn light_reaching(&self, point: Vec3, light: &Light) -> Color {
+        let to_light = light.position - point;
+        let light_distance = to_light.length();
+        let shadow_ray = Ray::new(point, to_light / light_distance);
+
+        let mut reaching = Color::WHITE;
+        // Distance along the shadow ray of the last transparent surface it passed through.
+        let mut crossed_at = 0.0;
+
+        for _ in 0..Self::MAX_DEPTH {
+            let t_min = crossed_at + Self::SHADOW_ACNE_EPSILON;
+            let Some(hit) = self.closest_hit(shadow_ray, t_min, light_distance) else {
+                return reaching;
+            };
+            let Some(dielectric) = &hit.material.dielectric else {
+                return Color::BLACK;
+            };
+
+            if !hit.front_face {
+                // Leaving the material: Beer-Lambert over the stretch that was inside it.
+                let distance_inside = hit.t - crossed_at;
+                reaching = reaching * transmittance(dielectric.absorption, distance_inside);
+            }
+            // Each surface also reflects some of the light away. The head-on reflectance
+            // is used whatever the real angle is.
+            let head_on_reflectance = schlick(1.0, 1.0, dielectric.ior);
+            reaching = (1.0 - head_on_reflectance) * reaching;
+
+            crossed_at = hit.t;
+        }
+
+        Color::BLACK
+    }
+
+    /// What a ray sees when it hits nothing. With a `background_top` this is a vertical
+    /// gradient, so that reflections of the empty surroundings are not one flat colour.
+    fn background_seen_by(&self, ray: Ray) -> Color {
+        let Some(top) = self.background_top else {
+            return self.background;
+        };
+
+        // 0 for a ray pointing straight down, 1 for a ray pointing straight up.
+        let height = 0.5 * (ray.direction().y + 1.0);
+        (1.0 - height) * self.background + height * top
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{
-        material::{dielectric, mirror, simple_diffuse},
+        material::{dielectric, emissive, mirror, simple_diffuse},
         optics::absorption_for,
         shapes::{Plane, Sphere},
     };
@@ -462,5 +512,86 @@ mod tests {
         );
 
         assert!(near_the_edge.r > through_the_middle.r);
+    }
+
+    #[test]
+    fn an_emissive_surface_glows_without_any_light() {
+        let mut scene = unlit_scene();
+        scene.ambient = 0.0;
+        let bright = 5.0 * Color::WHITE;
+        scene.add_shape(sphere_at(vec3(0.0, 0.0, -5.0), emissive(bright)));
+
+        assert_color(color_along(&scene, ray_forward()), bright);
+    }
+
+    #[test]
+    fn a_gradient_background_runs_from_the_bottom_colour_to_the_top_colour() {
+        let mut scene = unlit_scene();
+        scene.background = RED;
+        scene.background_top = Some(BLUE);
+
+        assert_color(color_along(&scene, Ray::new(Vec3::ZERO, -Vec3::Y)), RED);
+        assert_color(color_along(&scene, Ray::new(Vec3::ZERO, Vec3::Y)), BLUE);
+        let purple = 0.5 * RED + 0.5 * BLUE;
+        assert_color(color_along(&scene, ray_forward()), purple);
+    }
+
+    /// A light straight above the origin, to test what reaches the origin from it.
+    fn overhead_light() -> Light {
+        Light {
+            position: vec3(0.0, 10.0, 0.0),
+            color: Color::WHITE,
+            intensity: 1.0,
+        }
+    }
+
+    #[test]
+    fn nothing_in_the_way_lets_all_the_light_through() {
+        let scene = unlit_scene();
+        assert_color(
+            scene.light_reaching(Vec3::ZERO, &overhead_light()),
+            Color::WHITE,
+        );
+    }
+
+    #[test]
+    fn an_opaque_shape_casts_a_black_shadow() {
+        let mut scene = unlit_scene();
+        scene.add_shape(sphere_at(vec3(0.0, 5.0, 0.0), simple_diffuse(RED)));
+        assert_color(
+            scene.light_reaching(Vec3::ZERO, &overhead_light()),
+            Color::BLACK,
+        );
+    }
+
+    #[test]
+    fn a_shape_beyond_the_light_casts_no_shadow() {
+        let mut scene = unlit_scene();
+        scene.add_shape(sphere_at(vec3(0.0, 20.0, 0.0), simple_diffuse(RED)));
+        assert_color(
+            scene.light_reaching(Vec3::ZERO, &overhead_light()),
+            Color::WHITE,
+        );
+    }
+
+    #[test]
+    fn a_tinted_sphere_casts_a_shadow_of_its_own_colour() {
+        let mut scene = unlit_scene();
+        scene.add_shape(tinted_air_sphere(vec3(0.0, 5.0, 0.0), TEAL));
+
+        // With the index of air nothing is reflected away, so only absorption dims the light.
+        assert_color(scene.light_reaching(Vec3::ZERO, &overhead_light()), TEAL);
+    }
+
+    #[test]
+    fn clear_glass_casts_a_faint_shadow_from_its_two_reflections() {
+        let mut scene = unlit_scene();
+        scene.add_shape(sphere_at(vec3(0.0, 5.0, 0.0), dielectric(1.5, 0.0, CLEAR)));
+
+        // 4% is reflected away going in and 4% coming out: 0.96 * 0.96.
+        assert_color(
+            scene.light_reaching(Vec3::ZERO, &overhead_light()),
+            0.9216 * Color::WHITE,
+        );
     }
 }

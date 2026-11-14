@@ -17,6 +17,15 @@ pub fn mirror() -> Material {
     }
 }
 
+/// A glowing surface, such as a studio light panel. Values above 1 stay bright even
+/// after a gem has reflected only a few percent of them.
+pub fn emissive(emission: Color) -> Material {
+    Material {
+        emission,
+        ..Default::default()
+    }
+}
+
 /// A transparent material that refracts light, such as glass or a gemstone.
 /// The colour comes from `absorption` alone, so `diffuse` stays black.
 pub fn dielectric(ior: f32, dispersion: f32, absorption: Color) -> Material {
@@ -52,6 +61,9 @@ pub struct Material {
     /// Fraction of the colour that comes from the mirror reflection, from 0 to 1.
     /// The rest comes from the diffuse and specular shading.
     pub reflectivity: f32,
+    /// Light the surface gives off by itself, seen directly and in reflections.
+    /// It does not light up other surfaces; only the point lights do that.
+    pub emission: Color,
     /// `Some` makes the material transparent; `None` leaves it opaque.
     pub dielectric: Option<Dielectric>,
 }
