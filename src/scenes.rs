@@ -223,6 +223,16 @@ pub fn dispersive_stones() -> (Scene, Film) {
     (scene, film)
 }
 
+/// The hero image: the dispersive stones at 1920 x 1080 with 36 samples per pixel.
+pub fn hero() -> (Scene, Film) {
+    let (mut scene, small_film) = dispersive_stones();
+    scene.sample_grid = 6;
+
+    let film = Film::new(1920, 1080);
+    assert_eq!(film.aspect_ratio(), small_film.aspect_ratio());
+    (scene, film)
+}
+
 /// The second before-and-after pair: the diamond up close, without dispersion...
 pub fn diamond_plain() -> (Scene, Film) {
     let (mut scene, film) = refractive_stones();
@@ -316,12 +326,12 @@ fn stone_table() -> (Scene, Film) {
     });
 
     // The panels are what the facets mirror. One large soft panel overhead gives broad
-    // reflections; two small intense ones give the pinpoint sparkle.
+    // reflections; the small intense ones give the pinpoint sparkle and the fire.
     scene.add_shape(light_panel(
         vec3(0.0, 7.0, 0.0),
         5.0 * Vec3::X,
         4.0 * Vec3::Z,
-        1.5 * Color::WHITE,
+        1.0 * Color::WHITE,
     ));
     scene.add_shape(light_panel(
         vec3(-5.0, 4.0, 2.0),
@@ -333,6 +343,18 @@ fn stone_table() -> (Scene, Film) {
         vec3(4.0, 5.0, -3.0),
         0.5 * Vec3::X,
         0.5 * Vec3::Y,
+        12.0 * Color::WHITE,
+    ));
+    scene.add_shape(light_panel(
+        vec3(2.5, 5.0, 4.0),
+        0.4 * Vec3::X,
+        0.4 * Vec3::Y,
+        12.0 * Color::WHITE,
+    ));
+    scene.add_shape(light_panel(
+        vec3(-2.0, 6.0, -4.0),
+        0.4 * Vec3::X,
+        0.4 * Vec3::Y,
         12.0 * Color::WHITE,
     ));
 
