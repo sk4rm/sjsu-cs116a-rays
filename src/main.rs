@@ -19,7 +19,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         "earth" => scenes::earth()?,
         "mirror" => scenes::mirror_sphere(),
         "glass" => scenes::glass_sphere(),
-        _ => return Err(format!("unknown scene '{name}', expected: earth, mirror, glass").into()),
+        "tinted" => scenes::tinted_sphere(),
+        _ => {
+            return Err(
+                format!("unknown scene '{name}', expected: earth, mirror, glass, tinted").into(),
+            );
+        }
     };
 
     scene.render(&mut film);

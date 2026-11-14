@@ -4,7 +4,7 @@ use crate::{
     film::Film,
     light::Light,
     material::Dielectric,
-    optics::{reflect, refract, schlick},
+    optics::{reflect, refract, schlick, transmittance},
     ray::Ray,
     shapes::{Hit, Shape},
 };
@@ -98,7 +98,17 @@ impl Scene {
         };
 
         match &hit.material.dielectric {
-            Some(dielectric) => self.shade_dielectric(&hit, dielectric, ray, depth, weight),
+            Some(dielectric) => {
+                let color = self.shade_dielectric(&hit, dielectric, ray, depth, weight);
+                if hit.front_face {
+                    color
+                } else {
+                    // Hitting the back face means the ray has just travelled `hit.t`
+                    // through the material, which absorbed some of the light on the way.
+                    // Ray directions are unit length, so `hit.t` is a distance.
+                    transmittance(dielectric.absorption, hit.t) * color
+                }
+            }
             None => self.shade_opaque(&hit, ray, depth, weight),
         }
     }
@@ -221,6 +231,7 @@ mod tests {
     use super::*;
     use crate::{
         material::{dielectric, mirror, simple_diffuse},
+        optics::absorption_for,
         shapes::{Plane, Sphere},
     };
     use glam::{Vec3, vec3};
@@ -234,7 +245,8 @@ mod tests {
             actual.g - expected.g,
             actual.b - expected.b,
         );
-        assert!(difference.length() < 1e-4, "{actual:?} != {expected:?}");
+        // Loose enough to forgive the epsilon that bounced rays start off the surface by.
+        assert!(difference.length() < 1e-3, "{actual:?} != {expected:?}");
     }
 
     /// A camera at the origin looking down -Z, in a scene with no lights where every
@@ -402,5 +414,53 @@ mod tests {
         let skimming = Ray::new(vec3(0.0, 0.9, 0.0), -Vec3::Z);
         let color = scene.trace(skimming, 1, 1.0);
         assert!(color.r.is_finite() && color.g.is_finite() && color.b.is_finite());
+    }
+
+    /// A unit sphere that absorbs light but, having the index of air, does not bend it.
+    /// White light crossing its full diameter comes out `color`.
+    fn tinted_air_sphere(center: Vec3, color: Color) -> Sphere {
+        let diameter = 2.0;
+        sphere_at(
+            center,
+            dielectric(1.0, 0.0, absorption_for(color, diameter)),
+        )
+    }
+
+    const TEAL: Color = Color {
+        r: 0.2,
+        g: 0.6,
+        b: 0.8,
+    };
+
+    #[test]
+    fn white_seen_through_a_tinted_sphere_takes_its_body_colour() {
+        let mut scene = unlit_scene();
+        scene.add_shape(tinted_air_sphere(vec3(0.0, 0.0, -3.0), TEAL));
+        scene.add_shape(Plane {
+            point: vec3(0.0, 0.0, -10.0),
+            normal: Vec3::Z,
+            material: simple_diffuse(Color::WHITE),
+        });
+
+        assert_color(color_along(&scene, ray_forward()), TEAL);
+    }
+
+    #[test]
+    fn the_tint_is_weaker_where_the_sphere_is_thinner() {
+        let mut scene = unlit_scene();
+        scene.add_shape(tinted_air_sphere(vec3(0.0, 0.0, -3.0), TEAL));
+        scene.add_shape(Plane {
+            point: vec3(0.0, 0.0, -10.0),
+            normal: Vec3::Z,
+            material: simple_diffuse(Color::WHITE),
+        });
+
+        let through_the_middle = color_along(&scene, ray_forward());
+        let near_the_edge = color_along(
+            &scene,
+            Ray::new(Vec3::ZERO, vec3(0.9, 0.0, -3.0).normalize()),
+        );
+
+        assert!(near_the_edge.r > through_the_middle.r);
     }
 }

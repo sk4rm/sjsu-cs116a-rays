@@ -6,6 +6,8 @@
 
 use glam::Vec3;
 
+use crate::color::Color;
+
 /// Mirror reflection: r = d - 2 (d . n) n.
 pub fn reflect(d: Vec3, n: Vec3) -> Vec3 {
     d - 2.0 * d.dot(n) * n
@@ -39,6 +41,20 @@ pub fn refract(d: Vec3, n: Vec3, eta: f32) -> Option<Vec3> {
 pub fn schlick(cos_theta: f32, n1: f32, n2: f32) -> f32 {
     let r0 = ((n1 - n2) / (n1 + n2)).powi(2);
     r0 + (1.0 - r0) * (1.0 - cos_theta).powi(5)
+}
+
+/// Beer-Lambert law: the fraction of light, per colour channel, that survives travelling
+/// `distance` through a material with the given absorption coefficient. T(d) = e^(-sigma d).
+pub fn transmittance(absorption: Color, distance: f32) -> Color {
+    absorption.map(|sigma| (-sigma * distance).exp())
+}
+
+/// The absorption coefficient that tints white light to `color` after it has travelled
+/// `thickness` through the material: sigma = -ln(c) / d, the Beer-Lambert law solved for sigma.
+///
+/// Each channel of `color` must be above 0 (nothing absorbs everything) and at most 1.
+pub fn absorption_for(color: Color, thickness: f32) -> Color {
+    color.map(|c| -c.ln() / thickness)
 }
 
 #[cfg(test)]
@@ -138,5 +154,46 @@ mod tests {
     #[test]
     fn schlick_reflects_nothing_head_on_between_equal_indices() {
         assert_eq!(schlick(1.0, GLASS, GLASS), 0.0);
+    }
+
+    fn assert_color(actual: Color, expected: Color) {
+        assert_vec(
+            vec3(actual.r, actual.g, actual.b),
+            vec3(expected.r, expected.g, expected.b),
+        );
+    }
+
+    const SAPPHIRE_BLUE: Color = Color {
+        r: 0.15,
+        g: 0.3,
+        b: 0.9,
+    };
+
+    #[test]
+    fn transmittance_is_total_over_no_distance_or_with_no_absorption() {
+        let absorption = absorption_for(SAPPHIRE_BLUE, 1.0);
+        assert_color(transmittance(absorption, 0.0), Color::WHITE);
+        assert_color(transmittance(Color::BLACK, 100.0), Color::WHITE);
+    }
+
+    #[test]
+    fn absorption_for_gives_the_target_colour_at_the_reference_thickness() {
+        let absorption = absorption_for(SAPPHIRE_BLUE, 2.0);
+        assert_color(transmittance(absorption, 2.0), SAPPHIRE_BLUE);
+    }
+
+    #[test]
+    fn a_sapphire_absorbs_red_strongly_and_blue_weakly() {
+        let absorption = absorption_for(SAPPHIRE_BLUE, 1.0);
+        assert!(absorption.r > absorption.g && absorption.g > absorption.b);
+    }
+
+    #[test]
+    fn twice_the_thickness_squares_the_transmittance() {
+        let absorption = absorption_for(SAPPHIRE_BLUE, 1.0);
+        assert_color(
+            transmittance(absorption, 2.0),
+            SAPPHIRE_BLUE * SAPPHIRE_BLUE,
+        );
     }
 }

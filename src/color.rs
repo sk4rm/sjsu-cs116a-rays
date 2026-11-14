@@ -30,6 +30,15 @@ impl Color {
     pub const OIL_5: Self = Self::from_rgb_hex(0x494d7e);
     pub const OIL_6: Self = Self::from_rgb_hex(0x272744);
 
+    /// Applies `f` to each channel on its own.
+    pub fn map(self, f: impl Fn(f32) -> f32) -> Self {
+        Self {
+            r: f(self.r),
+            g: f(self.g),
+            b: f(self.b),
+        }
+    }
+
     pub const fn from_rgb_hex(hex: u32) -> Self {
         Self {
             r: ((hex >> 16) & 0xff) as f32 / 255.0,
@@ -152,6 +161,23 @@ mod tests {
         );
         assert_color(Color::from(0xffffff), Color::WHITE);
         assert_color(Color::from(0), Color::BLACK);
+    }
+
+    #[test]
+    fn map_transforms_each_channel_independently() {
+        let color = Color {
+            r: 1.0,
+            g: 4.0,
+            b: 9.0,
+        };
+        assert_color(
+            color.map(f32::sqrt),
+            Color {
+                r: 1.0,
+                g: 2.0,
+                b: 3.0,
+            },
+        );
     }
 
     #[test]

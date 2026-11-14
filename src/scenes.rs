@@ -11,6 +11,7 @@ use crate::{
     film::Film,
     light::Light,
     material::{Material, dielectric, mirror, simple_diffuse},
+    optics::absorption_for,
     render::Scene,
     shapes::{Plane, PolyMesh, Sphere},
 };
@@ -141,6 +142,17 @@ pub fn mirror_sphere() -> (Scene, Film) {
 pub fn glass_sphere() -> (Scene, Film) {
     let clear = Color::BLACK; // An absorption of zero.
     glass_sphere_with(dielectric(1.5, 0.0, clear))
+}
+
+/// Step 4 checkpoint: the same sphere made of blue glass, darker where it is thicker.
+pub fn tinted_sphere() -> (Scene, Film) {
+    let blue = Color {
+        r: 0.15,
+        g: 0.3,
+        b: 0.9,
+    };
+    let diameter = 2.0;
+    glass_sphere_with(dielectric(1.5, 0.0, absorption_for(blue, diameter)))
 }
 
 fn glass_sphere_with(glass: Material) -> (Scene, Film) {
