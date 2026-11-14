@@ -55,7 +55,7 @@ Each file's tests sit at the bottom of that file and are written to read as usag
 | Wavelength to RGB | `src/spectrum.rs` | `rgb_response` |
 | Dispersion | `src/render.rs` | `Scene::trace_dispersed` |
 
-`DEVLOG.md` describes how each step was built and what went wrong along the way.
+`TUTORIAL.md` walks through the build step by step, with the code and the reasoning at each commit. `DEVLOG.md` is the short version, with a table of where the branch differs from the build guide.
 
 ## Images
 
