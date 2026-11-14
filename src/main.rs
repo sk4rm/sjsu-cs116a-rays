@@ -8,6 +8,7 @@ mod material;
 mod optics;
 mod ray;
 mod render;
+mod sampling;
 mod scenes;
 mod shapes;
 

@@ -157,11 +157,13 @@ impl BrilliantCut {
     /// Builds the stone: 57 vertices and 110 flat-shaded triangles.
     /// The top of the girdle is at y = 0 and the stone's axis is the y axis.
     pub fn mesh(&self) -> PolyMesh {
-        PolyMesh {
+        let mut mesh = PolyMesh {
             vertices: self.vertices(),
             triangles: Self::triangles(),
             ..PolyMesh::default()
-        }
+        };
+        mesh.update_bounding_sphere();
+        mesh
     }
 
     fn table_radius(&self) -> f32 {

@@ -6,10 +6,12 @@ use crate::{
     material::Dielectric,
     optics::{reflect, refract, schlick, transmittance},
     ray::Ray,
+    sampling::{Rng, jittered_offsets},
     shapes::{Hit, Shape},
 };
 
 use glam::Vec3;
+use rayon::prelude::*;
 
 pub struct Scene {
     pub shapes: Vec<Box<dyn Shape>>,
@@ -21,6 +23,9 @@ pub struct Scene {
     pub background_top: Option<Color>,
     /// Fraction of the surface colour that is visible without any light.
     pub ambient: f32,
+    /// Each pixel is the average of `sample_grid` x `sample_grid` jittered samples:
+    /// 4 means 16 samples per pixel. 1 means a single sample through the pixel centre.
+    pub sample_grid: u32,
 }
 
 impl Scene {
@@ -42,6 +47,7 @@ impl Scene {
             background: Color::OIL_6,
             background_top: None,
             ambient: 0.3,
+            sample_grid: 1,
         }
     }
 
@@ -54,13 +60,41 @@ impl Scene {
     }
 
     pub fn render(&self, film: &mut Film) {
-        for y in 0..film.height() {
-            for x in 0..film.width() {
-                let (s, t) = film.pixel_to_st(x, y);
-                let ray = self.camera.screen_to_ray(s, t);
-                film.set_pixel_color(x, y, self.trace(ray, 0, 1.0));
+        // Rows are independent, so rayon hands them out to all the CPU cores. Threads
+        // cannot share the film mutably, so each row is returned as a list of colours...
+        let rows: Vec<Vec<Color>> = {
+            let film = &*film; // A read-only view the threads can share.
+            (0..film.height())
+                .into_par_iter()
+                .map(|y| {
+                    (0..film.width())
+                        .map(|x| self.render_pixel(film, x, y))
+                        .collect()
+                })
+                .collect()
+        };
+
+        // ...and written into the film afterwards, on this thread.
+        for (y, row) in rows.into_iter().enumerate() {
+            for (x, color) in row.into_iter().enumerate() {
+                film.set_pixel_color(x as u32, y as u32, color);
             }
         }
+    }
+
+    /// The average of the pixel's jittered samples.
+    fn render_pixel(&self, film: &Film, x: u32, y: u32) -> Color {
+        let mut rng = Rng::for_pixel(x, y);
+        let offsets = jittered_offsets(self.sample_grid, &mut rng);
+
+        let mut sum = Color::BLACK;
+        for offset in &offsets {
+            let (s, t) = film.subpixel_to_st(x, y, *offset);
+            let ray = self.camera.screen_to_ray(s, t);
+            sum += self.trace(ray, 0, 1.0);
+        }
+
+        (1.0 / offsets.len() as f32) * sum
     }
 
     /// The nearest surface the ray meets between `t_min` and `t_max`, if any.
@@ -593,5 +627,48 @@ mod tests {
             scene.light_reaching(Vec3::ZERO, &overhead_light()),
             0.9216 * Color::WHITE,
         );
+    }
+
+    #[test]
+    fn more_samples_soften_the_edge_of_a_shape() {
+        let mut scene = unlit_scene();
+        scene.background = Color::BLACK;
+        scene.add_shape(sphere_at(
+            vec3(0.0, 0.0, -2.0),
+            simple_diffuse(Color::WHITE),
+        ));
+
+        // Somewhere along the middle row the sphere's edge cuts through a pixel. One
+        // sample makes every pixel fully black or fully white; sixteen find the greys.
+        let is_grey = |color: Color| color.r > 0.05 && color.r < 0.95;
+        let grey_pixels_in_middle_row = |sample_grid: u32, scene: &mut Scene| {
+            scene.sample_grid = sample_grid;
+            let mut film = Film::new(16, 16);
+            scene.render(&mut film);
+            (0..16)
+                .filter(|&x| is_grey(film.get_pixel_color(x, 8)))
+                .count()
+        };
+
+        assert_eq!(grey_pixels_in_middle_row(1, &mut scene), 0);
+        assert!(grey_pixels_in_middle_row(4, &mut scene) > 0);
+    }
+
+    #[test]
+    fn rendering_twice_gives_the_same_image_despite_threads_and_jitter() {
+        let mut scene = unlit_scene();
+        scene.sample_grid = 3;
+        scene.add_shape(sphere_at(vec3(0.0, 0.0, -2.0), simple_diffuse(RED)));
+
+        let mut first = Film::new(8, 8);
+        let mut second = Film::new(8, 8);
+        scene.render(&mut first);
+        scene.render(&mut second);
+
+        for y in 0..8 {
+            for x in 0..8 {
+                assert_color(first.get_pixel_color(x, y), second.get_pixel_color(x, y));
+            }
+        }
     }
 }

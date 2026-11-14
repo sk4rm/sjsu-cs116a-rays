@@ -29,6 +29,28 @@ pub struct PolyMesh {
     pub triangles: Vec<Triangle>,
     pub uvs: Vec<Vec2>,
     pub material: Material,
+    /// A sphere that contains every vertex, kept up to date by `load_obj` and `transform`.
+    /// Call `update_bounding_sphere` after changing `vertices` directly. While it is `None`
+    /// every ray is tested against every triangle.
+    pub bounding_sphere: Option<BoundingSphere>,
+}
+
+#[derive(Debug)]
+pub struct BoundingSphere {
+    pub center: Vec3,
+    pub radius: f32,
+}
+
+impl BoundingSphere {
+    /// True when the ray's whole line stays outside the sphere, so the ray cannot hit
+    /// anything inside it.
+    pub fn is_missed_by(&self, ray: Ray) -> bool {
+        let to_center = self.center - ray.origin();
+        let direction = ray.direction().normalize();
+
+        // The cross product's length is the distance from the centre to the line.
+        to_center.cross(direction).length() > self.radius
+    }
 }
 
 impl PolyMesh {
@@ -212,6 +234,8 @@ impl PolyMesh {
             }
         }
 
+        mesh.update_bounding_sphere();
+
         Ok(mesh)
     }
 
@@ -232,6 +256,17 @@ impl PolyMesh {
         for normal in &mut self.normals {
             *normal = normal_matrix.transform_vector3(*normal).normalize();
         }
+
+        self.update_bounding_sphere();
+    }
+
+    pub fn update_bounding_sphere(&mut self) {
+        let center = self.position();
+        let mut radius: f32 = 0.0;
+        for vertex in &self.vertices {
+            radius = radius.max(vertex.distance(center));
+        }
+        self.bounding_sphere = Some(BoundingSphere { center, radius });
     }
 }
 
@@ -278,6 +313,80 @@ impl Default for PolyMesh {
             triangles: Default::default(),
             uvs: Default::default(),
             material: simple_diffuse(Color::from(0xff00ff)),
+            bounding_sphere: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A single triangle in the plane z = 0, facing +z.
+    fn triangle_mesh() -> PolyMesh {
+        let mut mesh = PolyMesh {
+            vertices: vec![
+                vec3(-1.0, -1.0, 0.0),
+                vec3(1.0, -1.0, 0.0),
+                vec3(0.0, 1.0, 0.0),
+            ],
+            triangles: vec![Triangle {
+                vertices: [0, 1, 2],
+                uvs: None,
+                normals: None,
+            }],
+            ..PolyMesh::default()
+        };
+        mesh.update_bounding_sphere();
+        mesh
+    }
+
+    #[test]
+    fn a_ray_through_the_triangle_hits_it_with_the_winding_normal() {
+        let mesh = triangle_mesh();
+        let ray = Ray::new(vec3(0.0, 0.0, 5.0), -Vec3::Z);
+
+        let hit = mesh.hit(ray, 0.0, f32::INFINITY).unwrap();
+
+        assert!((hit.t - 5.0).abs() < 1e-5);
+        // Counter-clockwise corners seen from +z give a normal of +z.
+        assert!(hit.normal.distance(Vec3::Z) < 1e-5);
+    }
+
+    #[test]
+    fn the_bounding_sphere_contains_every_vertex() {
+        let mesh = triangle_mesh();
+        let bounds = mesh.bounding_sphere.as_ref().unwrap();
+
+        for vertex in &mesh.vertices {
+            assert!(vertex.distance(bounds.center) <= bounds.radius + 1e-6);
+        }
+    }
+
+    #[test]
+    fn the_bounding_sphere_follows_the_mesh_when_it_is_transformed() {
+        let mut mesh = triangle_mesh();
+        let before = mesh.bounding_sphere.as_ref().unwrap().center;
+
+        mesh.transform(Mat4::from_translation(vec3(10.0, 0.0, 0.0)));
+
+        let after = mesh.bounding_sphere.as_ref().unwrap().center;
+        assert!(after.distance(before + vec3(10.0, 0.0, 0.0)) < 1e-5);
+        let ray = Ray::new(vec3(10.0, 0.0, 5.0), -Vec3::Z);
+        assert!(mesh.hit(ray, 0.0, f32::INFINITY).is_some());
+    }
+
+    #[test]
+    fn a_ray_passing_far_from_the_mesh_misses_its_bounding_sphere() {
+        let mesh = triangle_mesh();
+        let bounds = mesh.bounding_sphere.as_ref().unwrap();
+
+        let far_away = Ray::new(vec3(50.0, 0.0, 5.0), -Vec3::Z);
+        let through_the_middle = Ray::new(vec3(0.0, 0.0, 5.0), -Vec3::Z);
+        let starting_inside = Ray::new(vec3(0.0, 0.0, 0.1), Vec3::X);
+
+        assert!(bounds.is_missed_by(far_away));
+        assert!(!bounds.is_missed_by(through_the_middle));
+        assert!(!bounds.is_missed_by(starting_inside));
     }
 }

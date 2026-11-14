@@ -52,10 +52,17 @@ impl Film {
     }
 
     pub fn pixel_to_st(&self, x: u32, y: u32) -> (f32, f32) {
-        // Sample pixel centers and convert image-down Y to viewport-up T.
+        // Sample pixel centers.
+        self.subpixel_to_st(x, y, (0.5, 0.5))
+    }
+
+    /// Like `pixel_to_st`, for a point inside the pixel. `offset` runs from (0, 0) at the
+    /// pixel's top-left corner to (1, 1) at its bottom-right corner.
+    pub fn subpixel_to_st(&self, x: u32, y: u32, offset: (f32, f32)) -> (f32, f32) {
+        // Convert image-down Y to viewport-up T.
         (
-            (x as f32 + 0.5) / self.width as f32,
-            1.0 - (y as f32 + 0.5) / self.height as f32,
+            (x as f32 + offset.0) / self.width as f32,
+            1.0 - (y as f32 + offset.1) / self.height as f32,
         )
     }
 
@@ -110,6 +117,18 @@ mod tests {
         assert_eq!(film.pixel_to_st(0, 0), (0.125, 0.75));
         assert_eq!(film.pixel_to_st(3, 1), (0.875, 0.25));
         assert_eq!(Film::new(1, 1).pixel_to_st(0, 0), (0.5, 0.5));
+    }
+
+    #[test]
+    fn film_subpixel_offsets_cover_the_pixel_from_corner_to_corner() {
+        let film = Film::new(4, 2);
+        // Pixel (1, 0) spans s from 0.25 to 0.5 and t from 1.0 down to 0.5.
+        assert_eq!(film.subpixel_to_st(1, 0, (0.0, 0.0)), (0.25, 1.0));
+        assert_eq!(film.subpixel_to_st(1, 0, (1.0, 1.0)), (0.5, 0.5));
+        assert_eq!(
+            film.subpixel_to_st(1, 0, (0.5, 0.5)),
+            film.pixel_to_st(1, 0)
+        );
     }
 
     #[test]

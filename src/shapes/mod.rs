@@ -15,7 +15,8 @@ use glam::{Mat4, Vec2, Vec3};
 
 use crate::{material::Material, ray::Ray};
 
-pub trait Shape {
+/// `Send + Sync` lets the render threads share the shapes.
+pub trait Shape: Send + Sync {
     fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit<'_>>;
     fn transform(&mut self, transformation: Mat4);
 }
