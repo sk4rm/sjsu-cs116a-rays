@@ -10,10 +10,10 @@ use crate::{
     color::Color,
     film::Film,
     light::Light,
-    material::{Material, dielectric, mirror, simple_diffuse},
+    material::{Material, dielectric, emissive, mirror, simple_diffuse},
     optics::absorption_for,
     render::Scene,
-    shapes::{BrilliantCut, Plane, PolyMesh, Sphere},
+    shapes::{BrilliantCut, Plane, PolyMesh, Sphere, Triangle},
 };
 
 /// Stage four: the Earth with a starfield, the moon and a chicken.
@@ -205,7 +205,46 @@ pub fn opaque_stones() -> (Scene, Film) {
     (scene, film)
 }
 
-// Where each stone stands on the floor, as (x, z). The stones are 1 unit across.
+/// Step 6 checkpoint, and the "after" image: a sapphire, a diamond and an emerald.
+pub fn refractive_stones() -> (Scene, Film) {
+    let (mut scene, film) = stone_table();
+
+    scene.add_shape(brilliant(sapphire(), LEFT_STONE));
+    scene.add_shape(brilliant(diamond(), MIDDLE_STONE));
+    scene.add_shape(brilliant(emerald(), RIGHT_STONE));
+
+    (scene, film)
+}
+
+// Index of refraction and dispersion are the values gemology quotes for each stone.
+// The colour is what white light turns into after crossing the stone's full width once.
+
+fn diamond() -> Material {
+    let clear = Color::BLACK; // An absorption of zero.
+    dielectric(2.417, 0.044, clear)
+}
+
+fn sapphire() -> Material {
+    let blue = Color {
+        r: 0.25,
+        g: 0.45,
+        b: 0.95,
+    };
+    dielectric(1.77, 0.018, absorption_for(blue, STONE_WIDTH))
+}
+
+fn emerald() -> Material {
+    let green = Color {
+        r: 0.3,
+        g: 0.9,
+        b: 0.5,
+    };
+    dielectric(1.58, 0.014, absorption_for(green, STONE_WIDTH))
+}
+
+const STONE_WIDTH: f32 = 1.0;
+
+// Where each stone stands on the floor, as (x, z).
 const LEFT_STONE: (f32, f32) = (-1.25, -0.3);
 const MIDDLE_STONE: (f32, f32) = (0.0, 0.3);
 const RIGHT_STONE: (f32, f32) = (1.25, -0.3);
@@ -224,7 +263,13 @@ fn stone_table() -> (Scene, Film) {
         f32::INFINITY,
     );
     let mut scene = Scene::new(camera);
+    scene.sample_grid = 4;
 
+    // Rays that leave the scene see a dark room that is a little lighter overhead.
+    scene.background = Color::from(0x08080c);
+    scene.background_top = Some(Color::from(0x70707c));
+
+    // The point lights light the floor and cast the shadows.
     scene.add_light(Light {
         position: vec3(-3.0, 5.0, 3.0),
         color: Color::WHITE,
@@ -236,12 +281,33 @@ fn stone_table() -> (Scene, Film) {
         intensity: 0.3,
     });
 
-    scene.add_shape(floor(simple_diffuse(Color::OIL_3)));
+    // The panels are what the facets mirror. One large soft panel overhead gives broad
+    // reflections; two small intense ones give the pinpoint sparkle.
+    scene.add_shape(light_panel(
+        vec3(0.0, 7.0, 0.0),
+        5.0 * Vec3::X,
+        4.0 * Vec3::Z,
+        1.5 * Color::WHITE,
+    ));
+    scene.add_shape(light_panel(
+        vec3(-5.0, 4.0, 2.0),
+        0.5 * Vec3::Z,
+        0.5 * Vec3::Y,
+        12.0 * Color::WHITE,
+    ));
+    scene.add_shape(light_panel(
+        vec3(4.0, 5.0, -3.0),
+        0.5 * Vec3::X,
+        0.5 * Vec3::Y,
+        12.0 * Color::WHITE,
+    ));
+
+    scene.add_shape(floor(simple_diffuse(Color::OIL_5)));
 
     (scene, film)
 }
 
-/// A brilliant cut 1 unit across, table up, standing on its culet at (x, z) on the floor.
+/// A brilliant cut `STONE_WIDTH` across, table up, standing on its culet at (x, z) on the floor.
 fn brilliant(material: Material, (x, z): (f32, f32)) -> PolyMesh {
     let cut = BrilliantCut::default();
     let mut stone = cut.mesh();
@@ -252,6 +318,35 @@ fn brilliant(material: Material, (x, z): (f32, f32)) -> PolyMesh {
     stone.transform(Mat4::from_translation(vec3(x, culet_depth, z)));
 
     stone
+}
+
+/// A glowing rectangle. `half_width` and `half_height` run from its centre to the middle
+/// of two neighbouring edges.
+fn light_panel(center: Vec3, half_width: Vec3, half_height: Vec3, emission: Color) -> PolyMesh {
+    let mut panel = PolyMesh {
+        vertices: vec![
+            center - half_width - half_height,
+            center + half_width - half_height,
+            center + half_width + half_height,
+            center - half_width + half_height,
+        ],
+        triangles: vec![
+            Triangle {
+                vertices: [0, 1, 2],
+                uvs: None,
+                normals: None,
+            },
+            Triangle {
+                vertices: [0, 2, 3],
+                uvs: None,
+                normals: None,
+            },
+        ],
+        material: emissive(emission),
+        ..PolyMesh::default()
+    };
+    panel.update_bounding_sphere();
+    panel
 }
 
 /// An infinite floor at y = 0.

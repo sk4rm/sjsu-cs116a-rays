@@ -22,9 +22,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         "glass" => scenes::glass_sphere(),
         "tinted" => scenes::tinted_sphere(),
         "opaque" => scenes::opaque_stones(),
+        "gems" => scenes::refractive_stones(),
         _ => {
             return Err(format!(
-                "unknown scene '{name}', expected: earth, mirror, glass, tinted, opaque"
+                "unknown scene '{name}', expected: earth, mirror, glass, tinted, opaque, gems"
             )
             .into());
         }
