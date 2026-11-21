@@ -10,7 +10,7 @@ use glam::{Mat4, Vec2, Vec3, vec2, vec3};
 
 use crate::{
     color::Color,
-    material::{Material, simple_diffuse},
+    material::Material,
     ray::Ray,
     shapes::{Hit, Shape},
 };
@@ -276,7 +276,14 @@ impl Default for PolyMesh {
             normals: Default::default(),
             triangles: Default::default(),
             uvs: Default::default(),
-            material: simple_diffuse(Color::from(0xff00ff)),
+            material: Material {
+                diffuse: Color::from_rgb_hex(0xff00ff),
+                specular: Color::BLACK,
+                phong_exponent: 0.0,
+                reflectivity: 0.0,
+                ior: 1.5,
+                texture_image: None,
+            },
         }
     }
 }

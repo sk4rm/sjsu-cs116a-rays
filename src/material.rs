@@ -2,32 +2,16 @@ use image::{DynamicImage, GenericImageView};
 
 use crate::color::Color;
 
-pub fn simple_diffuse(color: Color) -> Material {
-    Material {
-        diffuse: color,
-        specular: Color::BLACK,
-        phong_exponent: 0.0,
-        reflectivity: 0.0,
-        texture_image: None,
-    }
-}
-
-pub fn simple_mirror() -> Material {
-    Material {
-        diffuse: Color::WHITE,
-        specular: Color::BLACK,
-        phong_exponent: 0.0,
-        reflectivity: 1.0,
-        texture_image: None,
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct Material {
     pub diffuse: Color,
     pub specular: Color,
     pub phong_exponent: f32,
     pub reflectivity: f32,
+
+    /// Index of refraction
+    pub ior: f32,
+
     pub texture_image: Option<DynamicImage>,
 }
 

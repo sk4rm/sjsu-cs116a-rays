@@ -29,6 +29,7 @@ impl Ray {
         self.origin + t * self.direction
     }
 
+    #[allow(unused)]
     pub fn transform(&mut self, transformation: Mat4) {
         self.origin = transformation.transform_point3(self.origin);
         self.direction = transformation.transform_vector3(self.direction);

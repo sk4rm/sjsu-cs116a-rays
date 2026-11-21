@@ -19,7 +19,7 @@ pub struct Scene {
 }
 
 impl Scene {
-    const SHADOW_ACNE_EPSILON: f32 = 0.001;
+    const EPSILON: f32 = 0.001;
 
     pub fn new(camera: Camera) -> Self {
         Self {
@@ -56,20 +56,39 @@ impl Scene {
         };
 
         if depth == 0 {
-            return self.shade_pixel(closest_hit);
+            return self.shade_local(closest_hit);
         }
 
-        let incident_direction = (closest_hit.point - ray.origin()).normalize();
-        let reflected_origin = closest_hit.point + Self::SHADOW_ACNE_EPSILON * closest_hit.normal;
-        let reflected_direction = Self::reflect(incident_direction, closest_hit.normal);
-        let reflected_ray = Ray::new(reflected_origin, reflected_direction);
-        let reflectivity = closest_hit.material.reflectivity;
+        const IOR_AIR: f32 = 1.0;
 
-        Color::mix(
-            self.shade_pixel(closest_hit),
+        let incident_direction = (closest_hit.point - ray.origin()).normalize();
+        let facing = incident_direction.dot(closest_hit.normal) < 0.0;
+        let (ior_src, ior_dst, n) = if facing {
+            (IOR_AIR, closest_hit.material.ior, closest_hit.normal)
+        } else {
+            (closest_hit.material.ior, IOR_AIR, -closest_hit.normal)
+        };
+
+        let reflected_origin = closest_hit.point + Self::EPSILON * n;
+        let reflected_direction = Self::reflect(incident_direction, n);
+        let reflected_ray = Ray::new(reflected_origin, reflected_direction);
+
+        let refracted_origin = closest_hit.point - Self::EPSILON * n;
+        let refracted_direction = Self::refract(incident_direction, n, ior_src / ior_dst);
+        let refracted_ray = match refracted_direction {
+            Some(d) => Ray::new(refracted_origin, d),
+            None => reflected_ray, // Total internal reflection.
+        };
+
+        let reflectance = Self::schlick(-incident_direction.dot(n), ior_src, ior_dst);
+        let shade_fresnel = Color::mix(
+            self.trace(refracted_ray, depth - 1),
             self.trace(reflected_ray, depth - 1),
-            reflectivity,
-        )
+            reflectance,
+        );
+
+        let reflectivity = closest_hit.material.reflectivity;
+        Color::mix(self.shade_local(closest_hit), shade_fresnel, reflectivity)
     }
 
     fn closest_hit(&self, ray: Ray) -> Option<Hit<'_>> {
@@ -87,10 +106,40 @@ impl Scene {
     }
 
     fn reflect(d: Vec3, n: Vec3) -> Vec3 {
+        debug_assert!(d.is_normalized());
+        debug_assert!(n.is_normalized());
+
         d - 2.0 * d.dot(n) * n
     }
 
-    fn shade_pixel(&self, hit: Hit) -> Color {
+    fn refract(d: Vec3, n: Vec3, eta: f32) -> Option<Vec3> {
+        debug_assert!(d.is_normalized());
+        debug_assert!(n.is_normalized());
+        debug_assert!(d.dot(n) < 0.0, "d must face n");
+
+        let cos_incident = -d.dot(n);
+
+        // Trig identity: sin^2(x) + cos^2(x) = 1
+        let sin2_incident = 1.0 - cos_incident * cos_incident;
+
+        let k = 1.0 - eta * eta * sin2_incident;
+        if k < 0.0 {
+            return None;
+        }
+
+        let tangent = eta * (d + cos_incident * n);
+        Some(tangent - k.sqrt() * n)
+    }
+
+    fn schlick(cos_theta: f32, n1: f32, n2: f32) -> f32 {
+        debug_assert!(0.0 <= cos_theta && cos_theta <= 1.0);
+
+        // Reflectance when looking straight at the glass.
+        let r0 = ((n1 - n2) / (n1 + n2)).powi(2);
+        r0 + (1.0 - r0) * (1.0 - cos_theta).powi(5)
+    }
+
+    fn shade_local(&self, hit: Hit) -> Color {
         let base_diffuse = if let Some((u, v)) = hit.uv {
             hit.material.albedo(u, v)
         } else {
@@ -106,7 +155,7 @@ impl Scene {
             let light_coefficient = light.intensity * light.color;
 
             // Shadows.
-            let elevated_point = hit.point + Self::SHADOW_ACNE_EPSILON * hit.normal;
+            let elevated_point = hit.point + Self::EPSILON * hit.normal;
             let light_direction = (light.position - elevated_point).normalize();
             let light_distance = (light.position - elevated_point).length();
             let shadow_check = Ray::new(elevated_point, light_direction);
