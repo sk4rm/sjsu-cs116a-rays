@@ -45,19 +45,19 @@ impl Scene {
                 let (s, t) = film.pixel_to_st(x, y);
                 let ray = self.camera.screen_to_ray(s, t);
 
-                film.set_pixel_color(x, y, self.trace(ray, 3));
+                film.set_pixel_color(x, y, self.trace(ray, 4));
             }
         }
     }
 
     fn trace(&self, ray: Ray, depth: u32) -> Color {
+        if depth == 0 {
+            return self.background;
+        }
+
         let Some(closest_hit) = self.closest_hit(ray) else {
             return self.background;
         };
-
-        if depth == 0 {
-            return self.shade_local(closest_hit);
-        }
 
         const IOR_AIR: f32 = 1.0;
 
