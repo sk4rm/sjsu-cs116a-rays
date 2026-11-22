@@ -73,36 +73,41 @@ impl Scene {
 
         const IOR_AIR: f32 = 1.0;
 
-        let shade_fresnel;
-
-        // Glass vs mirror.
-        if let Some(ior) = closest_hit.material.ior {
-            let (ior_src, ior_dst) = if facing {
-                (IOR_AIR, ior)
-            } else {
-                (ior, IOR_AIR)
-            };
-
-            let refracted_origin = closest_hit.point - Self::EPSILON * n;
-            let refracted_direction = Self::refract(incident_direction, n, ior_src / ior_dst);
-            let refracted_ray = match refracted_direction {
-                Some(d) => Ray::new(refracted_origin, d),
-                None => return self.trace(reflected_ray, depth - 1), // Total internal reflection.
-            };
-
-            let reflectance = Self::schlick(-incident_direction.dot(n), ior_src, ior_dst);
-
-            shade_fresnel = Color::mix(
-                self.trace(refracted_ray, depth - 1),
+        let Some(ior) = closest_hit.material.ior else {
+            // No refraction.
+            return Color::mix(
+                self.shade_local(closest_hit),
                 self.trace(reflected_ray, depth - 1),
-                reflectance,
+                closest_hit.material.reflectivity,
             );
-        } else {
-            shade_fresnel = self.trace(reflected_ray, depth - 1);
-        }
+        };
 
-        let reflectivity = closest_hit.material.reflectivity;
-        Color::mix(self.shade_local(closest_hit), shade_fresnel, reflectivity)
+        let (ior_src, ior_dst) = if facing {
+            (IOR_AIR, ior)
+        } else {
+            (ior, IOR_AIR)
+        };
+
+        let refracted_origin = closest_hit.point - Self::EPSILON * n;
+        let Some(refracted_direction) = Self::refract(incident_direction, n, ior_src / ior_dst)
+        else {
+            // Total internal reflection.
+            return self.trace(reflected_ray, depth - 1);
+        };
+        let refracted_ray = Ray::new(refracted_origin, refracted_direction);
+
+        let reflectance = Self::schlick(-incident_direction.dot(n), ior_src, ior_dst);
+        let shade_fresnel = Color::mix(
+            self.trace(refracted_ray, depth - 1),
+            self.trace(reflected_ray, depth - 1),
+            reflectance,
+        );
+
+        Color::mix(
+            self.shade_local(closest_hit),
+            shade_fresnel,
+            closest_hit.material.reflectivity,
+        )
     }
 
     fn closest_hit(&self, ray: Ray) -> Option<Hit<'_>> {
