@@ -8,11 +8,14 @@ pub struct Material {
     pub specular: Color,
     pub phong_exponent: f32,
     pub reflectivity: f32,
-
-    /// Index of refraction
-    pub ior: Option<f32>,
-
+    pub dielectric: Option<Dielectric>,
     pub texture_image: Option<DynamicImage>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Dielectric {
+    pub ior: f32,
+    pub absorption: Color,
 }
 
 impl Material {

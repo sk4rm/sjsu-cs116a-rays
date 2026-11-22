@@ -7,7 +7,7 @@ use crate::{
     color::Color,
     film::Film,
     light::Light,
-    material::Material,
+    material::{Dielectric, Material},
     render::Scene,
     shapes::{Plane, PolyMesh, Sphere},
 };
@@ -26,7 +26,7 @@ pub fn simple_diffuse(color: Color) -> Material {
         specular: Color::BLACK,
         phong_exponent: 0.0,
         reflectivity: 0.0,
-        ior: None,
+        dielectric: None,
         texture_image: None,
     }
 }
@@ -37,7 +37,7 @@ pub fn simple_mirror() -> Material {
         specular: Color::BLACK,
         phong_exponent: 0.0,
         reflectivity: 1.0,
-        ior: None,
+        dielectric: None,
         texture_image: None,
     }
 }
@@ -48,7 +48,10 @@ pub fn simple_glass() -> Material {
         specular: Color::BLACK,
         phong_exponent: 0.0,
         reflectivity: 1.0,
-        ior: Some(1.5),
+        dielectric: Some(Dielectric {
+            ior: 1.5,
+            absorption: Color::WHITE,
+        }),
         texture_image: None,
     }
 }

@@ -73,7 +73,7 @@ impl Scene {
 
         const IOR_AIR: f32 = 1.0;
 
-        let Some(ior) = closest_hit.material.ior else {
+        let Some(dielectric) = closest_hit.material.dielectric else {
             // No refraction.
             let reflectivity = closest_hit.material.reflectivity;
             let shade_local = self.shade_local(closest_hit);
@@ -88,9 +88,9 @@ impl Scene {
         };
 
         let (ior_src, ior_dst) = if facing {
-            (IOR_AIR, ior)
+            (IOR_AIR, dielectric.ior)
         } else {
-            (ior, IOR_AIR)
+            (dielectric.ior, IOR_AIR)
         };
 
         let refracted_origin = closest_hit.point - Self::EPSILON * n;
