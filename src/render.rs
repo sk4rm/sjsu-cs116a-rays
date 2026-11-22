@@ -75,8 +75,13 @@ impl Scene {
 
         let Some(ior) = closest_hit.material.ior else {
             // No refraction.
+            let reflectivity = closest_hit.material.reflectivity;
+            let shade_local = self.shade_local(closest_hit);
+            if reflectivity == 0.0 {
+                return shade_local;
+            }
             return Color::mix(
-                self.shade_local(closest_hit),
+                shade_local,
                 self.trace(reflected_ray, depth - 1),
                 closest_hit.material.reflectivity,
             );
