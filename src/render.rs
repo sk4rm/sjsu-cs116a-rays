@@ -87,7 +87,7 @@ impl Scene {
             let refracted_direction = Self::refract(incident_direction, n, ior_src / ior_dst);
             let refracted_ray = match refracted_direction {
                 Some(d) => Ray::new(refracted_origin, d),
-                None => reflected_ray, // Total internal reflection.
+                None => return self.trace(reflected_ray, depth - 1), // Total internal reflection.
             };
 
             let reflectance = Self::schlick(-incident_direction.dot(n), ior_src, ior_dst);
