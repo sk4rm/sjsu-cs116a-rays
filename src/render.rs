@@ -96,7 +96,13 @@ impl Scene {
         };
         let refracted_ray = Ray::new(refracted_origin, refracted_direction);
 
-        let reflectance = Self::schlick(-incident_direction.dot(n), ior_src, ior_dst);
+        // Because cos(theta) in Schlick's assumes theta to be on the air side.
+        let cos_air = if facing {
+            -incident_direction.dot(n)
+        } else {
+            -refracted_direction.dot(n)
+        };
+        let reflectance = Self::schlick(cos_air, ior_src, ior_dst);
         let shade_fresnel = Color::mix(
             self.trace(refracted_ray, depth - 1),
             self.trace(reflected_ray, depth - 1),
