@@ -20,7 +20,7 @@ fn floor(material: Material) -> Plane {
     }
 }
 
-pub fn simple_diffuse(color: Color) -> Material {
+fn simple_diffuse(color: Color) -> Material {
     Material {
         diffuse: color,
         specular: Color::BLACK,
@@ -31,7 +31,7 @@ pub fn simple_diffuse(color: Color) -> Material {
     }
 }
 
-pub fn simple_mirror() -> Material {
+fn simple_mirror() -> Material {
     Material {
         diffuse: Color::WHITE,
         specular: Color::BLACK,
@@ -42,7 +42,7 @@ pub fn simple_mirror() -> Material {
     }
 }
 
-pub fn simple_glass() -> Material {
+fn simple_glass() -> Material {
     Material {
         diffuse: Color::WHITE,
         specular: Color::BLACK,
@@ -51,6 +51,26 @@ pub fn simple_glass() -> Material {
         dielectric: Some(Dielectric {
             ior: 1.5,
             absorption: Color::WHITE,
+        }),
+        texture_image: None,
+    }
+}
+
+fn tinted_glass(color: Color) -> Material {
+    let absorption = Color {
+        r: 1.0 - color.r,
+        g: 1.0 - color.g,
+        b: 1.0 - color.b,
+    };
+
+    Material {
+        diffuse: Color::WHITE,
+        specular: Color::BLACK,
+        phong_exponent: 0.0,
+        reflectivity: 1.0,
+        dielectric: Some(Dielectric {
+            ior: 1.5,
+            absorption: absorption,
         }),
         texture_image: None,
     }
@@ -207,6 +227,47 @@ pub fn glass_sphere() -> (Scene, Film) {
         center: vec3(0.0, 1.0, 1.0),
         radius: 1.0,
         material: simple_glass(),
+    });
+    scene.add_shape(Sphere {
+        center: vec3(-1.6, 0.7, -2.5),
+        radius: 0.7,
+        material: simple_diffuse(Color::OIL_2),
+    });
+    scene.add_shape(Sphere {
+        center: vec3(1.6, 0.7, -2.5),
+        radius: 0.7,
+        material: simple_diffuse(Color::OIL_5),
+    });
+
+    (scene, film)
+}
+
+pub fn tinted_sphere() -> (Scene, Film) {
+    let film = Film::new(800, 600);
+    let camera = Camera::new(
+        vec3(0.0, 1.6, 6.0),
+        vec3(0.0, 0.9, 0.0),
+        Vec3::Y,
+        film.aspect_ratio(),
+        40.0,
+        0.001,
+        f32::INFINITY,
+    );
+    let mut scene = Scene::new(camera);
+
+    scene.add_light(Light {
+        position: vec3(-4.0, 6.0, 5.0),
+        color: Color::WHITE,
+        intensity: 0.8,
+    });
+
+    let glass = tinted_glass(Color::from_rgb_hex(0xff00ff));
+
+    scene.add_shape(floor(simple_diffuse(Color::OIL_3)));
+    scene.add_shape(Sphere {
+        center: vec3(0.0, 1.0, 1.0),
+        radius: 1.0,
+        material: glass,
     });
     scene.add_shape(Sphere {
         center: vec3(-1.6, 0.7, -2.5),

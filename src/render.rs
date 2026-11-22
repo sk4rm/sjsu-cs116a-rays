@@ -114,6 +114,10 @@ impl Scene {
             reflectance,
         );
 
+        // Tint glass with absorption.
+        let shade_fresnel =
+            shade_fresnel * Self::transmittance(dielectric.absorption, closest_hit.t);
+
         Color::mix(
             self.shade_local(closest_hit),
             shade_fresnel,
@@ -167,6 +171,17 @@ impl Scene {
         // Reflectance when looking straight at the glass.
         let r0 = ((n1 - n2) / (n1 + n2)).powi(2);
         r0 + (1.0 - r0) * (1.0 - cos_theta).powi(5)
+    }
+
+    fn transmittance(absorption: Color, distance: f32) -> Color {
+        // Beer-Lambert law
+        // -d(intensity) = absorption * intensity * d(distance)
+        // intensity = intensity * exp(-absorption * distance)
+        Color {
+            r: (-absorption.r * distance).exp(),
+            g: (-absorption.g * distance).exp(),
+            b: (-absorption.b * distance).exp(),
+        }
     }
 
     fn shade_local(&self, hit: Hit) -> Color {
