@@ -26,7 +26,7 @@ pub fn simple_diffuse(color: Color) -> Material {
         specular: Color::BLACK,
         phong_exponent: 0.0,
         reflectivity: 0.0,
-        ior: 1.5,
+        ior: None,
         texture_image: None,
     }
 }
@@ -37,7 +37,7 @@ pub fn simple_mirror() -> Material {
         specular: Color::BLACK,
         phong_exponent: 0.0,
         reflectivity: 1.0,
-        ior: 1.5,
+        ior: None,
         texture_image: None,
     }
 }
@@ -48,7 +48,7 @@ pub fn simple_glass() -> Material {
         specular: Color::BLACK,
         phong_exponent: 0.0,
         reflectivity: 1.0,
-        ior: 1.5,
+        ior: Some(1.5),
         texture_image: None,
     }
 }

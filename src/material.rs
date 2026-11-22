@@ -10,7 +10,7 @@ pub struct Material {
     pub reflectivity: f32,
 
     /// Index of refraction
-    pub ior: f32,
+    pub ior: Option<f32>,
 
     pub texture_image: Option<DynamicImage>,
 }

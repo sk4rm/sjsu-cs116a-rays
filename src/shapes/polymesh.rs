@@ -281,7 +281,7 @@ impl Default for PolyMesh {
                 specular: Color::BLACK,
                 phong_exponent: 0.0,
                 reflectivity: 0.0,
-                ior: 1.5,
+                ior: None,
                 texture_image: None,
             },
         }
