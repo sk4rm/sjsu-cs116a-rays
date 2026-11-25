@@ -74,9 +74,8 @@ impl Scene {
 
         let Some(dielectric) = closest_hit.material.dielectric else {
             // No refraction.
-            let reflectivity = closest_hit.material.reflectivity;
             let shade_local = self.shade_local(closest_hit);
-            if reflectivity == 0.0 {
+            if closest_hit.material.reflectivity == 0.0 {
                 return shade_local;
             }
             return Color::mix(

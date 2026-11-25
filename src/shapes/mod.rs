@@ -1,13 +1,10 @@
+mod gem;
 mod plane;
 mod polymesh;
 mod sphere;
 
 #[allow(unused_imports)]
-pub use {
-    plane::Plane,
-    polymesh::{PolyMesh, Triangle},
-    sphere::Sphere,
-};
+pub use {gem::*, plane::*, polymesh::*, sphere::*};
 
 use glam::{Mat4, Vec3};
 
