@@ -61,17 +61,16 @@ impl Scene {
 
         let incident_direction = (closest_hit.point - ray.origin()).normalize();
         let facing = incident_direction.dot(closest_hit.normal) < 0.0;
-        let n = if facing {
+        let facing_normal = if facing {
             closest_hit.normal
         } else {
             -closest_hit.normal
         };
 
-        let reflected_origin = closest_hit.point + Self::EPSILON * n;
-        let reflected_direction = Self::reflect(incident_direction, n);
-        let reflected_ray = Ray::new(reflected_origin, reflected_direction);
-
-        const IOR_AIR: f32 = 1.0;
+        let reflected_ray = Ray::new(
+            closest_hit.point + Self::EPSILON * facing_normal,
+            Self::reflect(incident_direction, facing_normal),
+        );
 
         let Some(dielectric) = closest_hit.material.dielectric else {
             // No refraction.
@@ -87,43 +86,47 @@ impl Scene {
             );
         };
 
+        const IOR_AIR: f32 = 1.0;
         let (ior_src, ior_dst) = if facing {
             (IOR_AIR, dielectric.ior)
         } else {
             (dielectric.ior, IOR_AIR)
         };
 
-        let refracted_origin = closest_hit.point - Self::EPSILON * n;
-        let Some(refracted_direction) = Self::refract(incident_direction, n, ior_src / ior_dst)
-        else {
-            // Total internal reflection.
-            return self.trace(reflected_ray, depth - 1);
-        };
-        let refracted_ray = Ray::new(refracted_origin, refracted_direction);
+        let shade_fresnel =
+            match Self::refract(incident_direction, facing_normal, ior_src / ior_dst) {
+                Some(refracted_direction) => {
+                    let refracted_ray = Ray::new(
+                        closest_hit.point - Self::EPSILON * facing_normal,
+                        refracted_direction,
+                    );
 
-        // Because cos(theta) in Schlick's assumes theta to be on the air side.
-        let cos_air = if facing {
-            -incident_direction.dot(n)
-        } else {
-            -refracted_direction.dot(n)
-        };
-        let reflectance = Self::schlick(cos_air, ior_src, ior_dst);
-        let shade_fresnel = Color::mix(
-            self.trace(refracted_ray, depth - 1),
-            self.trace(reflected_ray, depth - 1),
-            reflectance,
-        );
+                    // Because cos(theta) in Schlick's assumes theta to be on the air side.
+                    let cos_air = if facing {
+                        -incident_direction.dot(facing_normal)
+                    } else {
+                        -refracted_direction.dot(facing_normal)
+                    };
+
+                    Color::mix(
+                        self.trace(refracted_ray, depth - 1),
+                        self.trace(reflected_ray, depth - 1),
+                        Self::schlick(cos_air, ior_src, ior_dst), // Approximated reflectance.
+                    )
+                }
+                None => self.trace(reflected_ray, depth - 1), // Total internal reflection.
+            };
 
         // Tint glass with absorption only when exiting a dielectric.
-        let shade_fresnel = if !facing {
-            shade_fresnel * Self::transmittance(dielectric.absorption, closest_hit.t)
-        } else {
+        let shade_dielectric = if facing {
             shade_fresnel
+        } else {
+            shade_fresnel * Self::transmittance(dielectric.absorption, closest_hit.t)
         };
 
         Color::mix(
             self.shade_local(closest_hit),
-            shade_fresnel,
+            shade_dielectric,
             closest_hit.material.reflectivity,
         )
     }
