@@ -114,9 +114,12 @@ impl Scene {
             reflectance,
         );
 
-        // Tint glass with absorption.
-        let shade_fresnel =
-            shade_fresnel * Self::transmittance(dielectric.absorption, closest_hit.t);
+        // Tint glass with absorption only when exiting a dielectric.
+        let shade_fresnel = if !facing {
+            shade_fresnel * Self::transmittance(dielectric.absorption, closest_hit.t)
+        } else {
+            shade_fresnel
+        };
 
         Color::mix(
             self.shade_local(closest_hit),
