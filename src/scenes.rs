@@ -9,7 +9,7 @@ use crate::{
     light::Light,
     material::{Dielectric, Material},
     render::Scene,
-    shapes::{Plane, PolyMesh, Sphere},
+    shapes::{Plane, PolyMesh, Sphere, brilliant_diamond},
 };
 
 fn floor(material: Material) -> Plane {
@@ -279,6 +279,67 @@ pub fn tinted_sphere() -> (Scene, Film) {
         radius: 0.7,
         material: simple_diffuse(Color::OIL_5),
     });
+
+    (scene, film)
+}
+
+pub fn gems() -> (Scene, Film) {
+    let film = Film::new(960, 540);
+    let camera = Camera::new(
+        vec3(0.0, 2.3, 3.4),
+        vec3(0.0, 0.3, 0.0),
+        Vec3::Y,
+        film.aspect_ratio(),
+        35.0,
+        0.001,
+        f32::INFINITY,
+    );
+    let mut scene = Scene::new(camera);
+    scene.background = Color::from(0x08080c);
+
+    scene.add_light(Light {
+        position: vec3(-3.0, 5.0, 3.0),
+        color: Color::WHITE,
+        intensity: 0.6,
+    });
+    scene.add_light(Light {
+        position: vec3(4.0, 4.0, 1.0),
+        color: Color::WHITE,
+        intensity: 0.3,
+    });
+
+    scene.add_shape(Plane {
+        point: Vec3::ZERO,
+        normal: Vec3::Y,
+        material: Material {
+            diffuse: Color::OIL_5,
+            specular: Color::BLACK,
+            phong_exponent: 0.0,
+            reflectivity: 0.0,
+            dielectric: None,
+            texture_image: None,
+        },
+    });
+
+    let pavilion_depth = 0.5 * 40.75f32.to_radians().tan();
+
+    for (color, (x, z)) in [
+        (Color::OIL_5, (-1.25, -0.3)),
+        (Color::OIL_1, (0.0, 0.3)),
+        (Color::OIL_4, (1.25, -0.3)),
+    ] {
+        let mut gem = brilliant_diamond();
+        gem.material = Material {
+            diffuse: color,
+            specular: Color::BLACK,
+            phong_exponent: 0.0,
+            reflectivity: 0.0,
+            dielectric: None,
+            texture_image: None,
+        };
+        gem.transform(Mat4::from_translation(vec3(x, pavilion_depth, z)));
+        scene.add_shape(gem);
+    }
 
     (scene, film)
 }

@@ -11,13 +11,14 @@ mod scenes;
 mod shapes;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let scene_name = std::env::args().nth(1).unwrap_or("tinted".to_owned());
+    let scene_name = std::env::args().nth(1).unwrap_or("gems".to_owned());
 
     let (scene, mut film) = match scene_name.as_str() {
         "earth" => scenes::earth()?,
         "mirror" => scenes::mirror_sphere(),
         "glass" => scenes::glass_sphere(),
         "tinted" => scenes::tinted_sphere(),
+        "gems" => scenes::gems(),
         _ => return Err(format!("unknown scene '{scene_name}'").into()),
     };
 
