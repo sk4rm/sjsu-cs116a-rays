@@ -283,7 +283,7 @@ pub fn tinted_sphere() -> (Scene, Film) {
     (scene, film)
 }
 
-pub fn gems() -> (Scene, Film) {
+pub fn gems_opaque() -> (Scene, Film) {
     let film = Film::new(960, 540);
     let camera = Camera::new(
         vec3(0.0, 2.3, 3.4),
@@ -335,6 +335,91 @@ pub fn gems() -> (Scene, Film) {
             phong_exponent: 0.0,
             reflectivity: 0.0,
             dielectric: None,
+            texture_image: None,
+        };
+        gem.transform(Mat4::from_translation(vec3(x, pavilion_depth, z)));
+        scene.add_shape(gem);
+    }
+
+    (scene, film)
+}
+
+pub fn gems() -> (Scene, Film) {
+    let film = Film::new(960, 540);
+    let camera = Camera::new(
+        vec3(0.0, 2.3, 3.4),
+        vec3(0.0, 0.3, 0.0),
+        Vec3::Y,
+        film.aspect_ratio(),
+        35.0,
+        0.001,
+        f32::INFINITY,
+    );
+    let mut scene = Scene::new(camera);
+    scene.background = Color::from(0x08080c);
+
+    scene.add_light(Light {
+        position: vec3(-3.0, 5.0, 3.0),
+        color: Color::WHITE,
+        intensity: 0.6,
+    });
+    scene.add_light(Light {
+        position: vec3(4.0, 4.0, 1.0),
+        color: Color::WHITE,
+        intensity: 0.3,
+    });
+
+    scene.add_shape(Plane {
+        point: Vec3::ZERO,
+        normal: Vec3::Y,
+        material: Material {
+            diffuse: Color::OIL_5,
+            specular: Color::BLACK,
+            phong_exponent: 0.0,
+            reflectivity: 0.0,
+            dielectric: None,
+            texture_image: None,
+        },
+    });
+
+    let pavilion_depth = 0.5 * 40.75f32.to_radians().tan();
+
+    // Index of refraction is the value gemology quotes for each stone. Absorption is
+    // what makes white light come out as the stone's colour after crossing 1 unit, the
+    // stone's full width: transmittance = exp(-absorption), so absorption = -ln(colour).
+    let sapphire = Dielectric {
+        ior: 1.77,
+        absorption: Color {
+            r: 1.386, // -ln(0.25)
+            g: 0.799, // -ln(0.45)
+            b: 0.051, // -ln(0.95)
+        },
+    };
+    let diamond = Dielectric {
+        ior: 2.417,
+        absorption: Color::BLACK, // Clear
+    };
+    let emerald = Dielectric {
+        ior: 1.58,
+        absorption: Color {
+            r: 1.204, // -ln(0.3)
+            g: 0.105, // -ln(0.9)
+            b: 0.693, // -ln(0.5)
+        },
+    };
+
+    for (dielectric, (x, z)) in [
+        (sapphire, (-1.25, -0.3)),
+        (diamond, (0.0, 0.3)),
+        (emerald, (1.25, -0.3)),
+    ] {
+        let mut gem = brilliant_diamond();
+        gem.material = Material {
+            diffuse: Color::WHITE,
+            specular: Color::BLACK,
+            phong_exponent: 0.0,
+            reflectivity: 1.0, // All refraction and reflection, no local shading
+            dielectric: Some(dielectric),
             texture_image: None,
         };
         gem.transform(Mat4::from_translation(vec3(x, pavilion_depth, z)));

@@ -18,6 +18,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "mirror" => scenes::mirror_sphere(),
         "glass" => scenes::glass_sphere(),
         "tinted" => scenes::tinted_sphere(),
+        "opaque" => scenes::gems_opaque(),
         "gems" => scenes::gems(),
         _ => return Err(format!("unknown scene '{scene_name}'").into()),
     };
