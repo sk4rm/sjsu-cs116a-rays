@@ -362,6 +362,7 @@ pub fn gems() -> (Scene, Film) {
         f32::INFINITY,
     );
     let mut scene = Scene::new(camera);
+    scene.trace_depth = 12;
     scene.background = Color::from(0x08080c);
 
     scene.add_light(Light {

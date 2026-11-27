@@ -14,8 +14,12 @@ pub struct Scene {
     pub lights: Vec<Light>,
     pub camera: Camera,
     pub background: Color,
+
     /// Fraction of the surface colour that is visible without any light.
     pub ambient: f32,
+
+    /// How many orders to refract/reflect.
+    pub trace_depth: u32,
 }
 
 impl Scene {
@@ -28,6 +32,7 @@ impl Scene {
             camera,
             background: Color::OIL_6,
             ambient: 0.3,
+            trace_depth: 4,
         }
     }
 
@@ -45,7 +50,7 @@ impl Scene {
                 let (s, t) = film.pixel_to_st(x, y);
                 let ray = self.camera.screen_to_ray(s, t);
 
-                film.set_pixel_color(x, y, self.trace(ray, 4));
+                film.set_pixel_color(x, y, self.trace(ray, self.trace_depth));
             }
         }
     }
