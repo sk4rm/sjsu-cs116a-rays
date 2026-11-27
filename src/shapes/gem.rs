@@ -234,6 +234,7 @@ pub fn brilliant_diamond() -> PolyMesh {
     assert_eq!(facets.len(), 110, "expected 110 facets");
 
     let diamond = Material {
+        lit: true,
         diffuse: Color::WHITE,
         specular: Color::WHITE,
         phong_exponent: 100.0,

@@ -9,7 +9,7 @@ use crate::{
     light::Light,
     material::{Dielectric, Material},
     render::Scene,
-    shapes::{Plane, PolyMesh, Sphere, brilliant_diamond},
+    shapes::{Plane, PolyMesh, Sphere, Triangle, brilliant_diamond},
 };
 
 fn floor(material: Material) -> Plane {
@@ -22,6 +22,7 @@ fn floor(material: Material) -> Plane {
 
 fn simple_diffuse(color: Color) -> Material {
     Material {
+        lit: true,
         diffuse: color,
         specular: Color::BLACK,
         phong_exponent: 0.0,
@@ -33,6 +34,7 @@ fn simple_diffuse(color: Color) -> Material {
 
 fn simple_mirror() -> Material {
     Material {
+        lit: true,
         diffuse: Color::WHITE,
         specular: Color::BLACK,
         phong_exponent: 0.0,
@@ -44,6 +46,7 @@ fn simple_mirror() -> Material {
 
 fn simple_glass() -> Material {
     Material {
+        lit: true,
         diffuse: Color::WHITE,
         specular: Color::BLACK,
         phong_exponent: 0.0,
@@ -64,6 +67,7 @@ fn tinted_glass(color: Color) -> Material {
     };
 
     Material {
+        lit: true,
         diffuse: Color::WHITE,
         specular: Color::BLACK,
         phong_exponent: 0.0,
@@ -312,6 +316,7 @@ pub fn gems_opaque() -> (Scene, Film) {
         point: Vec3::ZERO,
         normal: Vec3::Y,
         material: Material {
+            lit: true,
             diffuse: Color::OIL_5,
             specular: Color::BLACK,
             phong_exponent: 0.0,
@@ -330,6 +335,7 @@ pub fn gems_opaque() -> (Scene, Film) {
     ] {
         let mut gem = brilliant_diamond();
         gem.material = Material {
+            lit: true,
             diffuse: color,
             specular: Color::BLACK,
             phong_exponent: 0.0,
@@ -369,10 +375,51 @@ pub fn gems() -> (Scene, Film) {
         intensity: 0.3,
     });
 
+    // Unlit panels.
+    for (center, half_width, half_height, brightness) in [
+        (vec3(0.0, 7.0, -4.0), 10.0 * Vec3::X, 12.0 * Vec3::Z, 1.0),
+        (vec3(-5.0, 4.0, 2.0), 1.0 * Vec3::Z, 1.0 * Vec3::Y, 12.0),
+        (vec3(4.0, 5.0, -3.0), 1.0 * Vec3::X, 1.0 * Vec3::Y, 12.0),
+        (vec3(2.5, 5.0, 4.0), 0.8 * Vec3::X, 0.8 * Vec3::Y, 12.0),
+        (vec3(-2.0, 6.0, -4.0), 0.8 * Vec3::X, 0.8 * Vec3::Y, 12.0),
+    ] {
+        scene.add_shape(PolyMesh {
+            vertices: vec![
+                center - half_width - half_height,
+                center + half_width - half_height,
+                center + half_width + half_height,
+                center - half_width + half_height,
+            ],
+            triangles: vec![
+                Triangle {
+                    vertices: [0, 1, 2],
+                    uvs: None,
+                    normals: None,
+                },
+                Triangle {
+                    vertices: [0, 2, 3],
+                    uvs: None,
+                    normals: None,
+                },
+            ],
+            material: Material {
+                lit: false,
+                diffuse: brightness * Color::WHITE,
+                specular: Color::BLACK,
+                phong_exponent: 0.0,
+                reflectivity: 0.0,
+                dielectric: None,
+                texture_image: None,
+            },
+            ..PolyMesh::default()
+        });
+    }
+
     scene.add_shape(Plane {
         point: Vec3::ZERO,
         normal: Vec3::Y,
         material: Material {
+            lit: true,
             diffuse: Color::OIL_5,
             specular: Color::BLACK,
             phong_exponent: 0.0,
@@ -384,9 +431,6 @@ pub fn gems() -> (Scene, Film) {
 
     let pavilion_depth = 0.5 * 40.75f32.to_radians().tan();
 
-    // Index of refraction is the value gemology quotes for each stone. Absorption is
-    // what makes white light come out as the stone's colour after crossing 1 unit, the
-    // stone's full width: transmittance = exp(-absorption), so absorption = -ln(colour).
     let sapphire = Dielectric {
         ior: 1.77,
         absorption: Color {
@@ -415,10 +459,11 @@ pub fn gems() -> (Scene, Film) {
     ] {
         let mut gem = brilliant_diamond();
         gem.material = Material {
+            lit: true,
             diffuse: Color::WHITE,
             specular: Color::BLACK,
             phong_exponent: 0.0,
-            reflectivity: 1.0, // All refraction and reflection, no local shading
+            reflectivity: 1.0,
             dielectric: Some(dielectric),
             texture_image: None,
         };

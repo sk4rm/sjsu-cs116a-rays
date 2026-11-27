@@ -196,6 +196,11 @@ impl Scene {
             hit.material.diffuse
         };
 
+        // Ignore lights and occlusion for unlit materials, AKA back to basics.
+        if !hit.material.lit {
+            return base_diffuse;
+        }
+
         // Add ambient lighting.
         let mut color = self.ambient * base_diffuse;
 

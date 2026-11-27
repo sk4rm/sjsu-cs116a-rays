@@ -4,6 +4,7 @@ use crate::color::Color;
 
 #[derive(Clone, Debug)]
 pub struct Material {
+    pub lit: bool, // Temporary stand-in for emission.
     pub diffuse: Color,
     pub specular: Color,
     pub phong_exponent: f32,

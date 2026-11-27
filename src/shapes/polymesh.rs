@@ -277,6 +277,7 @@ impl Default for PolyMesh {
             triangles: Default::default(),
             uvs: Default::default(),
             material: Material {
+                lit: true,
                 diffuse: Color::from_rgb_hex(0xff00ff),
                 specular: Color::BLACK,
                 phong_exponent: 0.0,
