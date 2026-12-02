@@ -128,6 +128,11 @@ impl Scene {
             shade_fresnel * Self::transmittance(dielectric.absorption, closest_hit.t)
         };
 
+        // Skip local shading for fully reflective materials e.g. glass.
+        if closest_hit.material.reflectivity == 1.0 {
+            return shade_dielectric;
+        }
+
         Color::mix(
             self.shade_local(closest_hit),
             shade_dielectric,
