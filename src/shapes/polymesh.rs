@@ -29,6 +29,9 @@ pub struct PolyMesh {
     pub triangles: Vec<Triangle>,
     pub uvs: Vec<Vec2>,
     pub material: Material,
+
+    /// Bounding sphere for optimization.
+    pub bounds: Option<BoundingSphere>,
 }
 
 impl PolyMesh {
@@ -212,6 +215,9 @@ impl PolyMesh {
             }
         }
 
+        // Construct the bounding sphere.
+        mesh.update_bounds();
+
         Ok(mesh)
     }
 
@@ -232,6 +238,34 @@ impl PolyMesh {
         for normal in &mut self.normals {
             *normal = normal_matrix.transform_vector3(*normal).normalize();
         }
+
+        // Update the bounding sphere as well.
+        self.update_bounds();
+    }
+
+    pub fn centroid(&self) -> Vec3 {
+        let mut centroid = Vec3::ZERO;
+        for vertex in &self.vertices {
+            centroid += vertex;
+        }
+        centroid / self.vertices.len() as f32
+    }
+
+    pub fn update_bounds(&mut self) {
+        let centroid = self.centroid();
+
+        let mut furthest_distance = 0.0;
+        for vertex in &self.vertices {
+            let distance = vertex.distance(centroid);
+            if distance > furthest_distance {
+                furthest_distance = distance;
+            }
+        }
+
+        self.bounds = Some(BoundingSphere {
+            center: centroid,
+            radius: furthest_distance,
+        });
     }
 }
 
@@ -241,6 +275,13 @@ impl Shape for PolyMesh {
     }
 
     fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit<'_>> {
+        // Skip checking triangles if it doesn't even hit the bounding sphere.
+        if let Some(bounds) = &self.bounds {
+            if bounds.miss(ray) {
+                return None;
+            }
+        }
+
         let mut closest_t = t_max;
         let mut closest_hit = None;
 
@@ -285,6 +326,26 @@ impl Default for PolyMesh {
                 dielectric: None,
                 texture_image: None,
             },
+            bounds: Default::default(),
         }
+    }
+}
+
+#[derive(Debug)]
+pub struct BoundingSphere {
+    center: Vec3,
+    radius: f32,
+}
+
+impl BoundingSphere {
+    fn miss(&self, ray: Ray) -> bool {
+        // Distance from the closest point on the line to the sphere.
+        let d = (self.center - ray.origin())
+            .cross(ray.direction().normalize())
+            .length();
+
+        // If said distance never goes below the radius, we know for sure
+        // it never intersects.
+        d > self.radius
     }
 }
