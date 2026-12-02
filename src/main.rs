@@ -1,4 +1,4 @@
-use std::error::Error;
+use std::{error::Error, time::Instant};
 
 mod camera;
 mod color;
@@ -23,7 +23,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         _ => return Err(format!("unknown scene '{scene_name}'").into()),
     };
 
+    let start = Instant::now();
     scene.render(&mut film);
+    println!(
+        "{scene_name} took {:.2}s to render.",
+        start.elapsed().as_secs_f32()
+    );
+
     film.save_to_image(format!("renders/{scene_name}.png").as_str())?;
 
     Ok(())
