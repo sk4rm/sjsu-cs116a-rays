@@ -74,7 +74,7 @@ fn tinted_glass(color: Color) -> Material {
         reflectivity: 1.0,
         dielectric: Some(Dielectric {
             ior: 1.5,
-            absorption: absorption,
+            absorption,
         }),
         texture_image: None,
     }

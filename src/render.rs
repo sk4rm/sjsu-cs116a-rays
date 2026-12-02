@@ -176,7 +176,7 @@ impl Scene {
     }
 
     fn schlick(cos_theta: f32, n1: f32, n2: f32) -> f32 {
-        debug_assert!(0.0 <= cos_theta && cos_theta <= 1.0);
+        debug_assert!((0.0..=1.0).contains(&cos_theta));
 
         // Reflectance when looking straight at the glass.
         let r0 = ((n1 - n2) / (n1 + n2)).powi(2);

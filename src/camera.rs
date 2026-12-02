@@ -66,6 +66,7 @@ impl Camera {
         }
     }
 
+    #[allow(unused)]
     pub fn forward(&self) -> Vec3 {
         -self.w
     }

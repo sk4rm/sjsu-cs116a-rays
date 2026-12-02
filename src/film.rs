@@ -31,6 +31,7 @@ impl Film {
         self.width as f32 / self.height as f32
     }
 
+    #[allow(unused)]
     pub fn get_pixel_color(&self, x: u32, y: u32) -> Color {
         let offset = self.pixel_to_offset(x, y);
         self.pixels[offset]
