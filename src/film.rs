@@ -60,10 +60,10 @@ impl Film {
 
     /// * `sx` - horizontal offset, ranges from 0.0 to 1.0.
     /// * `sy` - vertical offset, ranges from 0.0 to 1.0.
-    pub fn subpixel_to_st(&self, x: u32, y: u32, sx: f32, sy: f32) -> (f32, f32) {
+    pub fn subpixel_to_st(&self, x: u32, y: u32, dx: f32, dy: f32) -> (f32, f32) {
         (
-            (x as f32 + sx) / self.width as f32,
-            1.0 - (y as f32 + sy) / self.height as f32,
+            (x as f32 + dx) / self.width as f32,
+            1.0 - (y as f32 + dy) / self.height as f32,
         )
     }
 

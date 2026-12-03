@@ -389,7 +389,7 @@ pub fn gems_opaque() -> (Scene, Film) {
 }
 
 pub fn gems() -> (Scene, Film) {
-    let film = Film::new(2160, 1440);
+    let film = Film::new(1920, 1080);
     let camera = Camera::new(
         vec3(0.0, 2.3, 3.4),
         vec3(0.0, 0.3, 0.0),

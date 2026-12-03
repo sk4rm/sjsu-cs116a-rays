@@ -71,14 +71,26 @@ impl Scene {
     }
 
     pub fn render_pixel(&self, film: &Film, x: u32, y: u32) -> Color {
-        let (s, t) = film.subpixel_to_st(x, y, 0.5, 0.5);
-        let ray = self.camera.screen_to_ray(s, t);
+        let n = 4;
+        let mut sum = Color::BLACK;
+        for i in 0..n {
+            for j in 0..n {
+                let dx = (i as f32 + 0.5) / n as f32;
+                let dy = (j as f32 + 0.5) / n as f32;
 
-        if self.with_dispersion {
-            self.trace_dispersive(ray)
-        } else {
-            self.trace(ray, self.trace_depth, SODIUM_D_NM)
+                let (s, t) = film.subpixel_to_st(x, y, dx, dy);
+                let ray = self.camera.screen_to_ray(s, t);
+
+                sum += if self.with_dispersion {
+                    self.trace_dispersive(ray)
+                } else {
+                    self.trace(ray, self.trace_depth, SODIUM_D_NM)
+                };
+            }
         }
+
+        // Average the colors by dividing sum by n^2.
+        (n as f32).powi(-2) * sum
     }
 
     fn trace_dispersive(&self, ray: Ray) -> Color {
