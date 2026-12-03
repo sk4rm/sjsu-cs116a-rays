@@ -25,6 +25,12 @@ pub struct Scene {
 
     /// Whether to enable per-wavelength dispersion.
     pub with_dispersion: bool,
+
+    /// How much to split up each pixel for anti-aliasing via super-sampling,
+    /// e.g. `2` for 4x SSAA (2x2).
+    ///
+    /// `1` to disable SSAA, AKA nearest neighbor.
+    ssaa_subdivisions: u32,
 }
 
 impl Scene {
@@ -39,6 +45,7 @@ impl Scene {
             ambient: 0.3,
             trace_depth: 4,
             with_dispersion: true,
+            ssaa_subdivisions: 2,
         }
     }
 
@@ -71,8 +78,9 @@ impl Scene {
     }
 
     pub fn render_pixel(&self, film: &Film, x: u32, y: u32) -> Color {
-        let n = 4;
+        let n = self.ssaa_subdivisions;
         let mut sum = Color::BLACK;
+
         for i in 0..n {
             for j in 0..n {
                 let dx = (i as f32 + 0.5) / n as f32;
