@@ -242,6 +242,7 @@ pub fn brilliant_diamond() -> PolyMesh {
         dielectric: Some(Dielectric {
             ior: 2.417,
             absorption: Color::BLACK,
+            dispersion: 0.044,
         }),
         texture_image: None,
     };

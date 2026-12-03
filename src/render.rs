@@ -6,6 +6,7 @@ use crate::{
     color::Color,
     film::Film,
     light::Light,
+    material::SODIUM_D_NM,
     ray::Ray,
     shapes::{Hit, Shape},
 };
@@ -69,10 +70,19 @@ impl Scene {
         let (s, t) = film.subpixel_to_st(x, y, 0.5, 0.5);
         let ray = self.camera.screen_to_ray(s, t);
 
-        self.trace(ray, self.trace_depth)
+        // self.trace(ray, self.trace_depth, SODIUM_D_NM)
+        self.trace_dispersive(ray)
     }
 
-    fn trace(&self, ray: Ray, depth: u32) -> Color {
+    fn trace_dispersive(&self, ray: Ray) -> Color {
+        Color {
+            r: self.trace(ray, self.trace_depth, 650.0).r,
+            g: self.trace(ray, self.trace_depth, 550.0).g,
+            b: self.trace(ray, self.trace_depth, 450.0).b,
+        }
+    }
+
+    fn trace(&self, ray: Ray, depth: u32, wavelength_nm: f32) -> Color {
         if depth == 0 {
             return self.background;
         }
@@ -102,16 +112,16 @@ impl Scene {
             }
             return Color::mix(
                 shade_local,
-                self.trace(reflected_ray, depth - 1),
+                self.trace(reflected_ray, depth - 1, wavelength_nm),
                 closest_hit.material.reflectivity,
             );
         };
 
         const IOR_AIR: f32 = 1.0;
         let (ior_src, ior_dst) = if facing {
-            (IOR_AIR, dielectric.ior)
+            (IOR_AIR, dielectric.ior_at(wavelength_nm))
         } else {
-            (dielectric.ior, IOR_AIR)
+            (dielectric.ior_at(wavelength_nm), IOR_AIR)
         };
 
         let shade_fresnel =
@@ -130,12 +140,12 @@ impl Scene {
                     };
 
                     Color::mix(
-                        self.trace(refracted_ray, depth - 1),
-                        self.trace(reflected_ray, depth - 1),
+                        self.trace(refracted_ray, depth - 1, wavelength_nm),
+                        self.trace(reflected_ray, depth - 1, wavelength_nm),
                         Self::schlick(cos_air, ior_src, ior_dst), // Approximated reflectance.
                     )
                 }
-                None => self.trace(reflected_ray, depth - 1), // Total internal reflection.
+                None => self.trace(reflected_ray, depth - 1, wavelength_nm), // Total internal reflection.
             };
 
         // Tint glass with absorption only when exiting a dielectric.

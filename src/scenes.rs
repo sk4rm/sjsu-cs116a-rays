@@ -54,6 +54,7 @@ fn simple_glass() -> Material {
         dielectric: Some(Dielectric {
             ior: 1.5,
             absorption: Color::WHITE,
+            dispersion: 0.0,
         }),
         texture_image: None,
     }
@@ -75,6 +76,7 @@ fn tinted_glass(color: Color) -> Material {
         dielectric: Some(Dielectric {
             ior: 1.5,
             absorption,
+            dispersion: 0.0,
         }),
         texture_image: None,
     }
@@ -351,7 +353,7 @@ pub fn gems_opaque() -> (Scene, Film) {
 }
 
 pub fn gems() -> (Scene, Film) {
-    let film = Film::new(960, 540);
+    let film = Film::new(2160, 1440);
     let camera = Camera::new(
         vec3(0.0, 2.3, 3.4),
         vec3(0.0, 0.3, 0.0),
@@ -439,10 +441,12 @@ pub fn gems() -> (Scene, Film) {
             g: 0.799, // -ln(0.45)
             b: 0.051, // -ln(0.95)
         },
+        dispersion: 0.018,
     };
     let diamond = Dielectric {
         ior: 2.417,
         absorption: Color::BLACK, // Clear
+        dispersion: 0.044,
     };
     let emerald = Dielectric {
         ior: 1.58,
@@ -451,6 +455,7 @@ pub fn gems() -> (Scene, Film) {
             g: 0.105, // -ln(0.9)
             b: 0.693, // -ln(0.5)
         },
+        dispersion: 0.014,
     };
 
     for (dielectric, (x, z)) in [
