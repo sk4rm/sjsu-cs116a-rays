@@ -22,6 +22,9 @@ pub struct Scene {
 
     /// How many orders to refract/reflect.
     pub trace_depth: u32,
+
+    /// Whether to enable per-wavelength dispersion.
+    pub with_dispersion: bool,
 }
 
 impl Scene {
@@ -35,6 +38,7 @@ impl Scene {
             background: Color::OIL_6,
             ambient: 0.3,
             trace_depth: 4,
+            with_dispersion: true,
         }
     }
 
@@ -70,8 +74,11 @@ impl Scene {
         let (s, t) = film.subpixel_to_st(x, y, 0.5, 0.5);
         let ray = self.camera.screen_to_ray(s, t);
 
-        // self.trace(ray, self.trace_depth, SODIUM_D_NM)
-        self.trace_dispersive(ray)
+        if self.with_dispersion {
+            self.trace_dispersive(ray)
+        } else {
+            self.trace(ray, self.trace_depth, SODIUM_D_NM)
+        }
     }
 
     fn trace_dispersive(&self, ray: Ray) -> Color {

@@ -82,6 +82,42 @@ fn tinted_glass(color: Color) -> Material {
     }
 }
 
+fn triangular_prism(side: f32, height: f32) -> PolyMesh {
+    let circumradius = side / 3f32.sqrt();
+
+    // Counterclockwise seen from above.
+    let corners = [
+        vec3(-circumradius, 0.0, 0.0), // Apex
+        vec3(0.5 * circumradius, 0.0, 0.5 * side),
+        vec3(0.5 * circumradius, 0.0, -0.5 * side),
+    ];
+
+    // Vertices 0-2 are the bottom and 3-5 the top.
+    let mut vertices = corners.to_vec();
+    vertices.extend(corners.map(|corner| corner + height * Vec3::Y));
+
+    let mut triangles = vec![flat_triangle([0, 2, 1]), flat_triangle([3, 4, 5])];
+    for i in 0..3 {
+        let j = (i + 1) % 3;
+        triangles.push(flat_triangle([i, j, j + 3]));
+        triangles.push(flat_triangle([i, j + 3, i + 3]));
+    }
+
+    PolyMesh {
+        vertices,
+        triangles,
+        ..PolyMesh::default()
+    }
+}
+
+fn flat_triangle(vertices: [usize; 3]) -> Triangle {
+    Triangle {
+        vertices,
+        uvs: None,
+        normals: None,
+    }
+}
+
 pub fn earth() -> Result<(Scene, Film), Box<dyn Error>> {
     let camera = Camera::new(
         vec3(-0.8, 2.3, 5.6),
@@ -476,6 +512,87 @@ pub fn gems() -> (Scene, Film) {
         gem.transform(Mat4::from_translation(vec3(x, pavilion_depth, z)));
         scene.add_shape(gem);
     }
+
+    (scene, film)
+}
+
+/// A thin white slit, spread into its spectrum by the prism it is seen through.
+pub fn prism() -> (Scene, Film) {
+    // Seen from above. The camera looks at the prism, which bends its view towards the slit.
+    //
+    //             / slit (out of frame)
+    //     apex   /
+    //       <| prism
+    //            \
+    //             \ camera
+
+    // Dense flint glass.
+    let flint = Dielectric {
+        ior: 1.728,
+        absorption: Color::BLACK, // Clear
+        dispersion: 0.046,
+    };
+
+    // A ray passing symmetrically through a prism is bent the least. With a 60 degree apex,
+    // its angle outside is asin(n * sin(30)), so each face bends it by that minus 30 degrees.
+    let half_deviation = (0.5 * flint.ior).asin() - 30f32.to_radians();
+    let (sin, cos) = half_deviation.sin_cos();
+
+    let eye_level = 0.5 * Vec3::Y;
+    let eye = 4.0 * vec3(sin, 0.0, cos) + eye_level;
+    let slit = 16.0 * vec3(sin, 0.0, -cos) + eye_level;
+
+    let film = Film::new(960, 540);
+    let camera = Camera::new(
+        eye,
+        0.2 * Vec3::X + eye_level,
+        Vec3::Y,
+        film.aspect_ratio(),
+        20.0,
+        0.001,
+        f32::INFINITY,
+    );
+    let mut scene = Scene::new(camera);
+    scene.trace_depth = 8;
+    scene.background = Color::from(0x08080c);
+
+    scene.add_light(Light {
+        position: vec3(2.0, 5.0, 4.0),
+        color: Color::WHITE,
+        intensity: 0.4,
+    });
+
+    scene.add_shape(floor(simple_diffuse(Color::from(0x60606c))));
+
+    // Unlit, so that it glows. Much brighter than white because its light gets spread out.
+    let half_width = 0.07 * Vec3::X;
+    let half_height = 1.3 * Vec3::Y;
+    scene.add_shape(PolyMesh {
+        vertices: vec![
+            slit - half_width - half_height,
+            slit + half_width - half_height,
+            slit + half_width + half_height,
+            slit - half_width + half_height,
+        ],
+        triangles: [[0, 1, 2], [0, 2, 3]].map(flat_triangle).into(),
+        material: Material {
+            lit: false,
+            diffuse: 8.0 * Color::WHITE,
+            ..simple_diffuse(Color::WHITE)
+        },
+        ..PolyMesh::default()
+    });
+
+    let mut prism = triangular_prism(1.3, 1.0);
+    prism.material = Material {
+        reflectivity: 1.0,
+        dielectric: Some(flint),
+        ..simple_diffuse(Color::WHITE)
+    };
+    // Shifted so that the light meets the middle of the slanted faces, and raised so that
+    // the bottom doesn't coincide with the floor.
+    prism.transform(Mat4::from_translation(vec3(0.38, 0.01, 0.0)));
+    scene.add_shape(prism);
 
     (scene, film)
 }

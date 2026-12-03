@@ -20,6 +20,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "tinted" => scenes::tinted_sphere(),
         "opaque" => scenes::gems_opaque(),
         "gems" => scenes::gems(),
+        "prism" => scenes::prism(),
         _ => return Err(format!("unknown scene '{scene_name}'").into()),
     };
 
