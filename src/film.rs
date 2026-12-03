@@ -52,11 +52,18 @@ impl Film {
         image.save(path)
     }
 
+    #[allow(unused)]
     pub fn pixel_to_st(&self, x: u32, y: u32) -> (f32, f32) {
         // Sample pixel centers and convert image-down Y to viewport-up T.
+        self.subpixel_to_st(x, y, 0.5, 0.5)
+    }
+
+    /// * `sx` - horizontal offset, ranges from 0.0 to 1.0.
+    /// * `sy` - vertical offset, ranges from 0.0 to 1.0.
+    pub fn subpixel_to_st(&self, x: u32, y: u32, sx: f32, sy: f32) -> (f32, f32) {
         (
-            (x as f32 + 0.5) / self.width as f32,
-            1.0 - (y as f32 + 0.5) / self.height as f32,
+            (x as f32 + sx) / self.width as f32,
+            1.0 - (y as f32 + sy) / self.height as f32,
         )
     }
 

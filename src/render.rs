@@ -52,7 +52,7 @@ impl Scene {
             .map(|y| {
                 // For each pixel (column) in row...
                 (0..film.width())
-                    .map(|x| self.render_pixel(&film, x, y))
+                    .map(|x| self.render_pixel(film, x, y))
                     .collect()
             })
             .collect();
@@ -66,7 +66,7 @@ impl Scene {
     }
 
     pub fn render_pixel(&self, film: &Film, x: u32, y: u32) -> Color {
-        let (s, t) = film.pixel_to_st(x, y);
+        let (s, t) = film.subpixel_to_st(x, y, 0.5, 0.5);
         let ray = self.camera.screen_to_ray(s, t);
 
         self.trace(ray, self.trace_depth)

@@ -276,10 +276,10 @@ impl Shape for PolyMesh {
 
     fn hit(&self, ray: Ray, t_min: f32, t_max: f32) -> Option<Hit<'_>> {
         // Skip checking triangles if it doesn't even hit the bounding sphere.
-        if let Some(bounds) = &self.bounds {
-            if bounds.miss(ray) {
-                return None;
-            }
+        if let Some(bounds) = &self.bounds
+            && bounds.miss(ray)
+        {
+            return None;
         }
 
         let mut closest_t = t_max;
