@@ -1,4 +1,5 @@
 use glam::Vec3;
+use rayon::prelude::*;
 
 use crate::{
     camera::Camera,
@@ -45,14 +46,30 @@ impl Scene {
     }
 
     pub fn render(&self, film: &mut Film) {
-        for y in 0..film.height() {
-            for x in 0..film.width() {
-                let (s, t) = film.pixel_to_st(x, y);
-                let ray = self.camera.screen_to_ray(s, t);
+        // Parallelize by rows with rayon.
+        let rows: Vec<Vec<Color>> = (0..film.height())
+            .into_par_iter()
+            .map(|y| {
+                // For each pixel (column) in row...
+                (0..film.width())
+                    .map(|x| self.render_pixel(&film, x, y))
+                    .collect()
+            })
+            .collect();
 
-                film.set_pixel_color(x, y, self.trace(ray, self.trace_depth));
+        // Singlethreaded merge.
+        for (y, row) in rows.into_iter().enumerate() {
+            for (x, pixel) in row.into_iter().enumerate() {
+                film.set_pixel_color(x as u32, y as u32, pixel);
             }
         }
+    }
+
+    pub fn render_pixel(&self, film: &Film, x: u32, y: u32) -> Color {
+        let (s, t) = film.pixel_to_st(x, y);
+        let ray = self.camera.screen_to_ray(s, t);
+
+        self.trace(ray, self.trace_depth)
     }
 
     fn trace(&self, ray: Ray, depth: u32) -> Color {
