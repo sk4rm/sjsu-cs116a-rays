@@ -67,6 +67,15 @@ impl Color {
     pub fn mix(a: Color, b: Color, t: f32) -> Color {
         (1.0 - t) * a + t * b
     }
+
+    pub fn tone_map(self) -> Self {
+        let peak = self.r.max(self.g).max(self.b);
+        if peak > 1.0 {
+            (1.0 / peak) * self
+        } else {
+            self
+        }
+    }
 }
 
 impl From<Color> for image::Rgba<u8> {

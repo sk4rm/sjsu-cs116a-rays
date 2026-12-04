@@ -71,7 +71,7 @@ impl Scene {
         // Singlethreaded merge.
         for (y, row) in rows.into_iter().enumerate() {
             for (x, pixel) in row.into_iter().enumerate() {
-                film.set_pixel_color(x as u32, y as u32, pixel);
+                film.set_pixel_color(x as u32, y as u32, pixel.tone_map());
             }
         }
     }
