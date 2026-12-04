@@ -1,4 +1,4 @@
-use std::ops::{Add, AddAssign, Mul};
+use std::ops::{Add, AddAssign, Div, Mul};
 
 use glam::Vec3;
 use image::Rgba;
@@ -36,6 +36,32 @@ impl Color {
             g: ((hex >> 8) & 0xff) as f32 / 255.0,
             b: (hex & 0xff) as f32 / 255.0,
         }
+    }
+
+    /// Get the color from its wavelength via Bruton's approximation.
+    pub fn from_wavelength(wavelength_nm: f32) -> Self {
+        let w = wavelength_nm;
+        let (r, g, b) = match w {
+            w if w < 380.0 => (0.0, 0.0, 0.0),
+            w if w < 440.0 => ((440.0 - w) / 60.0, 0.0, 1.0),
+            w if w < 490.0 => (0.0, (w - 440.0) / 50.0, 1.0),
+            w if w < 510.0 => (0.0, 1.0, (510.0 - w) / 20.0),
+            w if w < 580.0 => ((w - 510.0) / 70.0, 1.0, 0.0),
+            w if w < 645.0 => (1.0, (645.0 - w) / 65.0, 0.0),
+            w if w <= 780.0 => (1.0, 0.0, 0.0),
+            _ => (0.0, 0.0, 0.0),
+        };
+
+        // Fade out near the edge.
+        let falloff = if w < 420.0 {
+            0.3 + 0.7 * (w - 380.0) / 40.0
+        } else if w > 700.0 {
+            0.3 + 0.7 * (780.0 - w) / 80.0
+        } else {
+            1.0
+        };
+
+        falloff * Self { r, g, b }
     }
 
     pub fn mix(a: Color, b: Color, t: f32) -> Color {
@@ -121,6 +147,18 @@ impl Mul for Color {
             r: self.r * rhs.r,
             g: self.g * rhs.g,
             b: self.b * rhs.b,
+        }
+    }
+}
+
+impl Div for Color {
+    type Output = Color;
+
+    fn div(self, rhs: Color) -> Self::Output {
+        Color {
+            r: self.r / rhs.r,
+            g: self.g / rhs.g,
+            b: self.b / rhs.b,
         }
     }
 }

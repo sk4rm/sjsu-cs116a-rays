@@ -23,14 +23,13 @@ pub struct Scene {
     /// How many orders to refract/reflect.
     pub trace_depth: u32,
 
-    /// Whether to enable per-wavelength dispersion.
-    pub with_dispersion: bool,
+    /// How many different wavelengths of rays to disperse.
+    /// `1` to disable dispersion.
+    pub wavelengths: u32,
 
     /// How much to split up each pixel for anti-aliasing via super-sampling,
-    /// e.g. `2` for 4x SSAA (2x2).
-    ///
-    /// `1` to disable SSAA, AKA nearest neighbor.
-    ssaa_subdivisions: u32,
+    /// e.g. `2` for 4x SSAA (2x2). `1` to disable SSAA, AKA nearest neighbor.
+    pub ssaa_subdivisions: u32,
 }
 
 impl Scene {
@@ -44,7 +43,7 @@ impl Scene {
             background: Color::OIL_6,
             ambient: 0.3,
             trace_depth: 4,
-            with_dispersion: true,
+            wavelengths: 3,
             ssaa_subdivisions: 2,
         }
     }
@@ -78,9 +77,10 @@ impl Scene {
     }
 
     pub fn render_pixel(&self, film: &Film, x: u32, y: u32) -> Color {
-        let n = self.ssaa_subdivisions;
         let mut sum = Color::BLACK;
 
+        // Super sampling anti-aliasing
+        let n = self.ssaa_subdivisions;
         for i in 0..n {
             for j in 0..n {
                 let dx = (i as f32 + 0.5) / n as f32;
@@ -89,11 +89,7 @@ impl Scene {
                 let (s, t) = film.subpixel_to_st(x, y, dx, dy);
                 let ray = self.camera.screen_to_ray(s, t);
 
-                sum += if self.with_dispersion {
-                    self.trace_dispersive(ray)
-                } else {
-                    self.trace(ray, self.trace_depth, SODIUM_D_NM)
-                };
+                sum += self.trace(ray);
             }
         }
 
@@ -101,15 +97,31 @@ impl Scene {
         (n as f32).powi(-2) * sum
     }
 
-    fn trace_dispersive(&self, ray: Ray) -> Color {
-        Color {
-            r: self.trace(ray, self.trace_depth, 650.0).r,
-            g: self.trace(ray, self.trace_depth, 550.0).g,
-            b: self.trace(ray, self.trace_depth, 450.0).b,
+    fn trace(&self, ray: Ray) -> Color {
+        if self.wavelengths <= 1 {
+            return self.trace_with_wavelength(ray, self.trace_depth, SODIUM_D_NM);
         }
+
+        const WAVELENGTH_MIN: f32 = 400.0;
+        const WAVELENGTH_MAX: f32 = 700.0;
+
+        let mut sum_color = Color::BLACK;
+        let mut sum_weights = Color::BLACK;
+
+        let band_nm = (WAVELENGTH_MAX - WAVELENGTH_MIN) / self.wavelengths as f32;
+        for i in 0..self.wavelengths {
+            let wavelength_nm = WAVELENGTH_MIN + (i as f32 + 0.5) * band_nm;
+            let weight = Color::from_wavelength(wavelength_nm);
+
+            sum_color += weight * self.trace_with_wavelength(ray, self.trace_depth, wavelength_nm);
+            sum_weights += weight;
+        }
+
+        // Weighted average per wavelength.
+        sum_color / sum_weights
     }
 
-    fn trace(&self, ray: Ray, depth: u32, wavelength_nm: f32) -> Color {
+    fn trace_with_wavelength(&self, ray: Ray, depth: u32, wavelength_nm: f32) -> Color {
         if depth == 0 {
             return self.background;
         }
@@ -139,7 +151,7 @@ impl Scene {
             }
             return Color::mix(
                 shade_local,
-                self.trace(reflected_ray, depth - 1, wavelength_nm),
+                self.trace_with_wavelength(reflected_ray, depth - 1, wavelength_nm),
                 closest_hit.material.reflectivity,
             );
         };
@@ -167,12 +179,12 @@ impl Scene {
                     };
 
                     Color::mix(
-                        self.trace(refracted_ray, depth - 1, wavelength_nm),
-                        self.trace(reflected_ray, depth - 1, wavelength_nm),
+                        self.trace_with_wavelength(refracted_ray, depth - 1, wavelength_nm),
+                        self.trace_with_wavelength(reflected_ray, depth - 1, wavelength_nm),
                         Self::schlick(cos_air, ior_src, ior_dst), // Approximated reflectance.
                     )
                 }
-                None => self.trace(reflected_ray, depth - 1, wavelength_nm), // Total internal reflection.
+                None => self.trace_with_wavelength(reflected_ray, depth - 1, wavelength_nm), // Total internal reflection.
             };
 
         // Tint glass with absorption only when exiting a dielectric.
