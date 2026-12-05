@@ -105,22 +105,33 @@ impl Scene {
         const WAVELENGTH_MIN: f32 = 400.0;
         const WAVELENGTH_MAX: f32 = 700.0;
 
-        let mut sum_color = Color::BLACK;
-        let mut sum_weights = Color::BLACK;
+        // Final color
+        let mut color = Color::BLACK;
+
+        // As in "white light", the sum of all wavelengths (after converting to RGB).
+        let mut white = Color::BLACK;
 
         let band_nm = (WAVELENGTH_MAX - WAVELENGTH_MIN) / self.wavelengths as f32;
         for i in 0..self.wavelengths {
+            // Sample the middle wavelength of the band.
             let wavelength_nm = WAVELENGTH_MIN + (i as f32 + 0.5) * band_nm;
-            let weight = Color::from_wavelength(wavelength_nm);
 
-            sum_color += weight * self.trace_with_wavelength(ray, self.trace_depth, wavelength_nm);
-            sum_weights += weight;
+            // Get the approximate color represented by the wavelength.
+            let tint = Color::from_wavelength(wavelength_nm);
+
+            // Trace the ray with the wavelength, filter only the wavelength's color, and add to a sum.
+            color += tint * self.trace_with_wavelength(ray, self.trace_depth, wavelength_nm);
+
+            white += tint;
         }
 
-        // Weighted average per wavelength.
-        sum_color / sum_weights
+        // Divide for white balancing.
+        color / white
     }
 
+    // FIXME:
+    // Color return type starting to make less sense after dispersion.
+    // Considering returning a scalar intensity over a pre-colored value.
     fn trace_with_wavelength(&self, ray: Ray, depth: u32, wavelength_nm: f32) -> Color {
         if depth == 0 {
             return self.background;

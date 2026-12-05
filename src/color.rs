@@ -39,6 +39,8 @@ impl Color {
     }
 
     /// Get the color from its wavelength via Bruton's approximation.
+    /// Hue is determined by the wavelength. Saturation is always `1.0`.
+    /// Value is `1.0` mostly except near the edges where fallout occurs.
     pub fn from_wavelength(wavelength_nm: f32) -> Self {
         let w = wavelength_nm;
         let (r, g, b) = match w {
