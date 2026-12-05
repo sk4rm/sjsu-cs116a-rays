@@ -31,16 +31,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     let start = Instant::now();
     scene.build_caustics();
     println!(
-        "{scene_name} took {:.2}s to shoot photons.",
-        start.elapsed().as_secs_f32()
+        "{scene_name} took {:.2} ms to shoot photons.",
+        start.elapsed().as_secs_f32() * 1000.0
     );
 
     // Render pass
     let start = Instant::now();
     scene.render(&mut film);
     println!(
-        "{scene_name} took {:.2}s to render.",
-        start.elapsed().as_secs_f32()
+        "{scene_name} took {:.2} ms to render.",
+        start.elapsed().as_secs_f32() * 1000.0
     );
 
     film.save_to_image(format!("renders/{scene_name}.png").as_str())?;
