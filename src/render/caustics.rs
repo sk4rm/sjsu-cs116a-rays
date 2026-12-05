@@ -127,9 +127,9 @@ impl Scene {
         let incident_direction = ray.direction().normalize();
 
         if rng.next_f32() >= hit.material.reflectivity {
-            // Undo the distance-squared diffusion in intensity in `shade_local`
-            // because photons inherently, probabilistically, already fade like that.
-            // Photon irradiance, E = intensity * cos(theta) / (distance ^ 2).
+            // Photon mapping already accounts for inverse square distance falloff,
+            // and cosine angle falloff, but Lambertian shading doesn't do the former.
+            // So, we have to undo the distance falloff to be consistent with `shade_local`.
             let power = light_position.distance_squared(hit.point) * power;
 
             return Some(Photon {
