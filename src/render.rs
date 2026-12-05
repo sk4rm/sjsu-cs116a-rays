@@ -326,7 +326,7 @@ impl Scene {
             // Lambertian diffuse shading.
             let light_direction = (light.position - hit.point).normalize();
             let diffuse_factor = hit.normal.dot(light_direction).max(0.0);
-            // color += diffuse_factor * base_diffuse * light_coefficient;
+            color += diffuse_factor * base_diffuse * light_coefficient;
 
             // Blinn-Phong specular shading.
             let half_direction = (view_direction + light_direction).normalize();

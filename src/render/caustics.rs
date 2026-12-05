@@ -95,6 +95,7 @@ impl Scene {
                     power,
                     SODIUM_D_NM,
                     light.position,
+                    false,
                     self.trace_depth,
                     &mut rng,
                 ) {
@@ -115,6 +116,7 @@ impl Scene {
         power: Color,
         wavelength_nm: f32,
         light_position: Vec3,
+        bent: bool,
         depth: u32,
         rng: &mut Rng,
     ) -> Option<Photon> {
@@ -127,6 +129,12 @@ impl Scene {
         let incident_direction = ray.direction().normalize();
 
         if rng.next_f32() >= hit.material.reflectivity {
+            // Photon never reflected or refracted, which meant direct Lambertian lights
+            // would have also lit the surface, so drop the photon to prevent double counting.
+            if !bent {
+                return None;
+            }
+
             // Photon mapping already accounts for inverse square distance falloff,
             // and cosine angle falloff, but Lambertian shading doesn't do the former.
             // So, we have to undo the distance falloff to be consistent with `shade_local`.
@@ -154,6 +162,7 @@ impl Scene {
                 power,
                 wavelength_nm,
                 light_position,
+                true,
                 depth - 1,
                 rng,
             );
@@ -196,7 +205,15 @@ impl Scene {
             power
         };
 
-        self.trace_photon(ray, power, wavelength_nm, light_position, depth - 1, rng)
+        self.trace_photon(
+            ray,
+            power,
+            wavelength_nm,
+            light_position,
+            true,
+            depth - 1,
+            rng,
+        )
     }
 
     pub(super) fn caustic_light(&self, point: Vec3, normal: Vec3) -> Color {
