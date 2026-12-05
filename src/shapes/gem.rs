@@ -4,7 +4,8 @@ use glam::vec3;
 
 use crate::{
     color::Color,
-    material::{Dielectric, Material},
+    dielectric::Dielectric,
+    material::Material,
     shapes::{PolyMesh, Triangle},
 };
 

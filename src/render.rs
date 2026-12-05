@@ -4,9 +4,9 @@ use rayon::prelude::*;
 use crate::{
     camera::Camera,
     color::Color,
+    dielectric::SODIUM_D_NM,
     film::Film,
     light::Light,
-    material::SODIUM_D_NM,
     ray::Ray,
     shapes::{Hit, Shape},
 };

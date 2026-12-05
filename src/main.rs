@@ -2,6 +2,7 @@ use std::{error::Error, time::Instant};
 
 mod camera;
 mod color;
+mod dielectric;
 mod film;
 mod light;
 mod material;
@@ -11,7 +12,7 @@ mod scenes;
 mod shapes;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let scene_name = std::env::args().nth(1).unwrap_or("gems".to_owned());
+    let scene_name = std::env::args().nth(1).unwrap_or("caustics".to_owned());
 
     let (scene, mut film) = match scene_name.as_str() {
         "earth" => scenes::earth()?,
@@ -21,6 +22,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "opaque" => scenes::gems_opaque(),
         "gems" => scenes::gems(),
         "prism" => scenes::prism(),
+        "caustics" => scenes::caustics(),
         _ => return Err(format!("unknown scene '{scene_name}'").into()),
     };
 

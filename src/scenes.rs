@@ -5,9 +5,10 @@ use glam::{Mat4, Vec3, vec3};
 use crate::{
     camera::Camera,
     color::Color,
+    dielectric::Dielectric,
     film::Film,
     light::Light,
-    material::{Dielectric, Material},
+    material::Material,
     render::Scene,
     shapes::{Plane, PolyMesh, Sphere, Triangle, brilliant_diamond},
 };
@@ -593,6 +594,44 @@ pub fn prism() -> (Scene, Film) {
     // the bottom doesn't coincide with the floor.
     prism.transform(Mat4::from_translation(vec3(0.38, 0.01, 0.0)));
     scene.add_shape(prism);
+
+    (scene, film)
+}
+
+/// A clear glass ball focusing a light onto the floor.
+pub fn caustics() -> (Scene, Film) {
+    let film = Film::new(800, 600);
+    let camera = Camera::new(
+        vec3(0.0, 3.0, 6.0),
+        vec3(0.0, 0.6, 0.0),
+        Vec3::Y,
+        film.aspect_ratio(),
+        40.0,
+        0.001,
+        f32::INFINITY,
+    );
+    let mut scene = Scene::new(camera);
+
+    scene.add_light(Light {
+        position: vec3(-3.0, 6.0, -2.0),
+        color: Color::WHITE,
+        intensity: 0.8,
+    });
+
+    scene.add_shape(floor(simple_diffuse(Color::OIL_3)));
+    scene.add_shape(Sphere {
+        center: vec3(0.0, 1.0, 0.0),
+        radius: 1.0,
+        material: Material {
+            reflectivity: 1.0,
+            dielectric: Some(Dielectric {
+                ior: 1.5,
+                absorption: Color::BLACK,
+                dispersion: 0.0,
+            }),
+            ..simple_diffuse(Color::WHITE)
+        },
+    });
 
     (scene, film)
 }
