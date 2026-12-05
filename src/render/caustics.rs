@@ -90,9 +90,14 @@ impl Scene {
                 let direction = vec3(sin_theta * phi.cos(), cos_theta, sin_theta * phi.sin());
                 let ray = Ray::new(light.position, direction);
 
-                if let Some(photon) =
-                    self.trace_photon(ray, power, SODIUM_D_NM, self.trace_depth, &mut rng)
-                {
+                if let Some(photon) = self.trace_photon(
+                    ray,
+                    power,
+                    SODIUM_D_NM,
+                    light.position,
+                    self.trace_depth,
+                    &mut rng,
+                ) {
                     grid.insert(photon);
                 }
             }
@@ -109,6 +114,7 @@ impl Scene {
         ray: Ray,
         power: Color,
         wavelength_nm: f32,
+        light_position: Vec3,
         depth: u32,
         rng: &mut Rng,
     ) -> Option<Photon> {
@@ -121,6 +127,11 @@ impl Scene {
         let incident_direction = ray.direction().normalize();
 
         if rng.next_f32() >= hit.material.reflectivity {
+            // Undo the distance-squared diffusion in intensity in `shade_local`
+            // because photons inherently, probabilistically, already fade like that.
+            // Photon irradiance, E = intensity * cos(theta) / (distance ^ 2).
+            let power = light_position.distance_squared(hit.point) * power;
+
             return Some(Photon {
                 position: hit.point,
                 direction: incident_direction,
@@ -138,7 +149,14 @@ impl Scene {
 
         let Some(dielectric) = hit.material.dielectric else {
             // No refraction.
-            return self.trace_photon(reflected_ray, power, wavelength_nm, depth, rng);
+            return self.trace_photon(
+                reflected_ray,
+                power,
+                wavelength_nm,
+                light_position,
+                depth - 1,
+                rng,
+            );
         };
 
         let (ior_src, ior_dst) = if facing {
@@ -178,7 +196,7 @@ impl Scene {
             power
         };
 
-        self.trace_photon(ray, power, wavelength_nm, depth, rng)
+        self.trace_photon(ray, power, wavelength_nm, light_position, depth - 1, rng)
     }
 
     pub(super) fn caustic_light(&self, point: Vec3, normal: Vec3) -> Color {
