@@ -180,4 +180,23 @@ impl Scene {
 
         self.trace_photon(ray, power, wavelength_nm, depth, rng)
     }
+
+    pub(super) fn caustic_light(&self, point: Vec3, normal: Vec3) -> Color {
+        if self.caustics.is_empty() {
+            return Color::BLACK;
+        }
+
+        let radius = self.caustics_radius;
+
+        let mut power = Color::BLACK;
+        for photon in self.caustics.within(point, radius) {
+            // Ignore backface hits.
+            if photon.direction.dot(normal) < 0.0 {
+                power += photon.power;
+            }
+        }
+
+        // Power per area formula.
+        (1.0 / (PI * radius * radius)) * power
+    }
 }

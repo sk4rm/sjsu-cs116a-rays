@@ -338,6 +338,9 @@ impl Scene {
             color += specular_factor * hit.material.specular * light_coefficient;
         }
 
+        // Light from caustics.
+        color += base_diffuse * self.caustic_light(hit.point, hit.normal);
+
         color
     }
 }
