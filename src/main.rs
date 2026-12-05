@@ -10,11 +10,12 @@ mod ray;
 mod render;
 mod scenes;
 mod shapes;
+mod utils;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let scene_name = std::env::args().nth(1).unwrap_or("caustics".to_owned());
 
-    let (scene, mut film) = match scene_name.as_str() {
+    let (mut scene, mut film) = match scene_name.as_str() {
         "earth" => scenes::earth()?,
         "mirror" => scenes::mirror_sphere(),
         "glass" => scenes::glass_sphere(),
@@ -26,6 +27,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         _ => return Err(format!("unknown scene '{scene_name}'").into()),
     };
 
+    // Photon pass
+    let start = Instant::now();
+    scene.build_caustics();
+    println!(
+        "{scene_name} took {:.2}s to shoot photons.",
+        start.elapsed().as_secs_f32()
+    );
+
+    // Render pass
     let start = Instant::now();
     scene.render(&mut film);
     println!(

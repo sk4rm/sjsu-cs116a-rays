@@ -8,8 +8,11 @@ use crate::{
     film::Film,
     light::Light,
     ray::Ray,
+    render::caustics::PhotonGrid,
     shapes::{Hit, Shape},
 };
+
+mod caustics;
 
 pub struct Scene {
     pub shapes: Vec<Box<dyn Shape>>,
@@ -30,10 +33,19 @@ pub struct Scene {
     /// How much to split up each pixel for anti-aliasing via super-sampling,
     /// e.g. `2` for 4x SSAA (2x2). `1` to disable SSAA, AKA nearest neighbor.
     pub ssaa_subdivisions: u32,
+
+    /// How many photons to simulate for caustics.
+    pub caustics_photon_count: u32,
+
+    /// How far around a point to look for photons.
+    pub caustics_radius: f32,
+
+    caustics: PhotonGrid,
 }
 
 impl Scene {
     const EPSILON: f32 = 0.001;
+    const IOR_AIR: f32 = 1.0;
 
     pub fn new(camera: Camera) -> Self {
         Self {
@@ -45,6 +57,9 @@ impl Scene {
             trace_depth: 4,
             wavelengths: 3,
             ssaa_subdivisions: 2,
+            caustics_photon_count: 0,
+            caustics_radius: 0.05,
+            caustics: PhotonGrid::default(),
         }
     }
 
@@ -167,11 +182,10 @@ impl Scene {
             );
         };
 
-        const IOR_AIR: f32 = 1.0;
         let (ior_src, ior_dst) = if facing {
-            (IOR_AIR, dielectric.ior_at(wavelength_nm))
+            (Self::IOR_AIR, dielectric.ior_at(wavelength_nm))
         } else {
-            (dielectric.ior_at(wavelength_nm), IOR_AIR)
+            (dielectric.ior_at(wavelength_nm), Self::IOR_AIR)
         };
 
         let shade_fresnel =

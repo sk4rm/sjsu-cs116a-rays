@@ -611,6 +611,7 @@ pub fn caustics() -> (Scene, Film) {
         f32::INFINITY,
     );
     let mut scene = Scene::new(camera);
+    scene.caustics_photon_count = 1_000_000;
 
     scene.add_light(Light {
         position: vec3(-3.0, 6.0, -2.0),
