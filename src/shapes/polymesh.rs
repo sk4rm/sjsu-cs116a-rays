@@ -12,7 +12,7 @@ use crate::{
     color::Color,
     material::Material,
     ray::Ray,
-    shapes::{Hit, Shape},
+    shapes::{Hit, Shape, bounding_sphere::BoundingSphere},
 };
 
 #[derive(Debug)]
@@ -308,6 +308,14 @@ impl Shape for PolyMesh {
 
         closest_hit
     }
+
+    fn caustic_bounds(&self) -> Option<BoundingSphere> {
+        if self.material.reflectivity <= 0.0 {
+            None
+        } else {
+            self.bounds
+        }
+    }
 }
 
 impl Default for PolyMesh {
@@ -328,24 +336,5 @@ impl Default for PolyMesh {
             },
             bounds: Default::default(),
         }
-    }
-}
-
-#[derive(Debug)]
-pub struct BoundingSphere {
-    center: Vec3,
-    radius: f32,
-}
-
-impl BoundingSphere {
-    fn miss(&self, ray: Ray) -> bool {
-        // Distance from the closest point on the line to the sphere.
-        let d = (self.center - ray.origin())
-            .cross(ray.direction().normalize())
-            .length();
-
-        // If said distance never goes below the radius, we know for sure
-        // it never intersects.
-        d > self.radius
     }
 }

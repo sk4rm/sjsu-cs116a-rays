@@ -3,7 +3,7 @@ use glam::{EulerRot, Mat4, Quat, Vec3};
 use crate::{
     material::Material,
     ray::Ray,
-    shapes::{Hit, Shape},
+    shapes::{Hit, Shape, bounding_sphere::BoundingSphere},
 };
 
 pub struct Plane {
@@ -80,5 +80,16 @@ impl Shape for Plane {
             .transpose()
             .transform_vector3(self.normal)
             .normalize();
+    }
+
+    fn caustic_bounds(&self) -> Option<BoundingSphere> {
+        if self.material.reflectivity <= 0.0 {
+            None
+        } else {
+            Some(BoundingSphere {
+                center: self.point,
+                radius: f32::INFINITY,
+            })
+        }
     }
 }

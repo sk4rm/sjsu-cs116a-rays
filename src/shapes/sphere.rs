@@ -5,7 +5,7 @@ use glam::{Mat4, Vec3};
 use crate::{
     material::Material,
     ray::Ray,
-    shapes::{Hit, Shape},
+    shapes::{Hit, Shape, bounding_sphere::BoundingSphere},
 };
 
 #[derive(Debug)]
@@ -13,33 +13,6 @@ pub struct Sphere {
     pub center: Vec3,
     pub radius: f32,
     pub material: Material,
-}
-
-#[allow(unused)]
-impl Sphere {
-    fn get_position(&self) -> Vec3 {
-        self.center
-    }
-
-    fn set_position(&mut self, position: Vec3) {
-        self.center = position;
-    }
-
-    fn get_rotation(&self) -> Vec3 {
-        Vec3::ZERO
-    }
-
-    fn set_rotation(&mut self, _rotation: Vec3) {
-        // No point rotating sphere when it has infinite axes of symmetry.
-    }
-
-    fn get_scale(&self) -> Vec3 {
-        Vec3::splat(self.radius)
-    }
-
-    fn set_scale(&mut self, scale: Vec3) {
-        self.radius = scale.x;
-    }
 }
 
 impl Shape for Sphere {
@@ -90,5 +63,16 @@ impl Shape for Sphere {
         self.center = transformation.transform_point3(self.center);
         // Like set_scale, use the X-axis scale because a sphere has one radius.
         self.radius *= transformation.transform_vector3(Vec3::X).length();
+    }
+
+    fn caustic_bounds(&self) -> Option<BoundingSphere> {
+        if self.material.reflectivity <= 0.0 {
+            return None;
+        }
+
+        Some(BoundingSphere {
+            center: self.center,
+            radius: self.radius,
+        })
     }
 }

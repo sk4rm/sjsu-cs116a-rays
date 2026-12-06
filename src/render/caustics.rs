@@ -1,8 +1,11 @@
 use std::{collections::HashMap, f32::consts::PI};
 
-use glam::{IVec3, Vec3, vec3};
+use glam::{IVec3, Vec3};
 
-use crate::{color::Color, dielectric::SODIUM_D_NM, ray::Ray, render::Scene, utils::Rng};
+use crate::{
+    color::Color, dielectric::SODIUM_D_NM, ray::Ray, render::Scene,
+    shapes::bounding_sphere::BoundingSphere, utils::Rng,
+};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Photon {
@@ -67,39 +70,75 @@ impl PhotonGrid {
     }
 }
 
+pub struct LightCone {
+    pub axis: Vec3,
+    pub cos_max: f32,
+}
+
 impl Scene {
     pub fn build_caustics(&mut self) {
         let mut grid = PhotonGrid::new(self.caustics_radius);
         let mut rng = Rng::new(0);
 
+        // For making light cones later.
+        let shape_bounds: Vec<BoundingSphere> = self
+            .shapes
+            .iter()
+            .filter_map(|s| s.caustic_bounds())
+            .collect();
+
         for light in &self.lights {
-            let power =
-                (4.0 * PI * light.intensity / self.caustics_photon_count as f32) * light.color;
+            // Build light cones to efficiently aim photons instead of omni-directional.
+            let light_cones: Vec<LightCone> = shape_bounds
+                .iter()
+                .map(|target| {
+                    let distance = light.position.distance(target.center);
+                    let direction = (target.center - light.position).normalize();
 
-            for _ in 0..self.caustics_photon_count {
-                // We can uniformly sample from a sphere by treating the sphere
-                // as a cylinder, then sample uniformly using cylindrical coordinates.
+                    if distance < target.radius {
+                        // We are inside the bounds, fall back to omnidirectional.
+                        LightCone {
+                            axis: direction,
+                            cos_max: -1.0,
+                        }
+                    } else {
+                        // Outside the bounds, so we can make a narrower cone.
+                        // cos theta = sqrt( 1.0 - sin2 theta )
+                        LightCone {
+                            axis: direction,
+                            cos_max: (1.0 - (target.radius / distance).powi(2)).sqrt(),
+                        }
+                    }
+                })
+                .collect();
 
-                // Uniformly sample cylinder height = r cos theta. r = 1 because unit sphere.
-                let cos_theta = 1.0 - 2.0 * rng.next_f32();
-                let sin_theta = (1.0 - cos_theta * cos_theta).sqrt();
+            for cone in &light_cones {
+                let solid_angle = 2.0 * PI * (1.0 - cone.cos_max);
 
-                // Uniformly sample cylinder angle.
-                let phi = 2.0 * PI * rng.next_f32();
+                // Power varies as the cone angle rather than fixed weight (used to be 4pi for omnidirectional).
+                let power = (solid_angle * light.intensity / self.caustics_photon_count as f32)
+                    * light.color;
+                let (tangent, bitangent) = cone.axis.any_orthonormal_pair();
 
-                let direction = vec3(sin_theta * phi.cos(), cos_theta, sin_theta * phi.sin());
-                let ray = Ray::new(light.position, direction);
+                for _ in 0..self.caustics_photon_count {
+                    let cos_theta = 1.0 - rng.next_f32() * (1.0 - cone.cos_max);
+                    let sin_theta = (1.0 - cos_theta * cos_theta).sqrt();
+                    let phi = 2.0 * PI * rng.next_f32();
+                    let direction = cos_theta * cone.axis
+                        + sin_theta * (phi.cos() * tangent + phi.sin() * bitangent);
+                    let ray = Ray::new(light.position, direction);
 
-                if let Some(photon) = self.trace_photon(
-                    ray,
-                    power,
-                    SODIUM_D_NM,
-                    light.position,
-                    false,
-                    self.trace_depth,
-                    &mut rng,
-                ) {
-                    grid.insert(photon);
+                    if let Some(photon) = self.trace_photon(
+                        ray,
+                        power,
+                        SODIUM_D_NM,
+                        light.position,
+                        false,
+                        self.trace_depth,
+                        &mut rng,
+                    ) {
+                        grid.insert(photon);
+                    }
                 }
             }
         }
