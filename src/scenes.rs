@@ -601,6 +601,8 @@ pub fn prism() -> (Scene, Film) {
     let mut scene = Scene::new(camera);
     scene.trace_depth = 8;
     scene.background = Color::from(0x08080c);
+    // Enough bands for the slit to read as a spectrum rather than a few coloured lines.
+    scene.wavelengths = 16;
 
     scene.add_light(Light {
         position: vec3(2.0, 5.0, 4.0),
