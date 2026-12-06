@@ -1,5 +1,7 @@
 use std::{error::Error, time::Instant};
 
+use scenes::GemFeatures;
+
 mod camera;
 mod color;
 mod dielectric;
@@ -22,6 +24,28 @@ fn main() -> Result<(), Box<dyn Error>> {
         "tinted" => scenes::tinted_sphere(),
         "opaque" => scenes::gems_opaque(),
         "gems" => scenes::gems(),
+        // The hero scene with features switched off, for before-and-after pairs.
+        "gems_base" => scenes::gems_with(GemFeatures {
+            dispersion: false,
+            caustics: false,
+            ..GemFeatures::ALL
+        }),
+        "gems_no_dispersion" => scenes::gems_with(GemFeatures {
+            dispersion: false,
+            ..GemFeatures::ALL
+        }),
+        "gems_no_caustics" => scenes::gems_with(GemFeatures {
+            caustics: false,
+            ..GemFeatures::ALL
+        }),
+        "gems_no_ssaa" => scenes::gems_with(GemFeatures {
+            ssaa: false,
+            ..GemFeatures::ALL
+        }),
+        "gems_no_absorption" => scenes::gems_with(GemFeatures {
+            absorption: false,
+            ..GemFeatures::ALL
+        }),
         "prism" => scenes::prism(),
         "caustics" => scenes::caustics(),
         _ => return Err(format!("unknown scene '{scene_name}'").into()),

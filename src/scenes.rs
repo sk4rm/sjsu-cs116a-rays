@@ -389,7 +389,34 @@ pub fn gems_opaque() -> (Scene, Film) {
     (scene, film)
 }
 
+/// Which features the gem scene renders with, so each can be switched off
+/// for a before-and-after pair with the same camera.
+#[derive(Clone, Copy, Debug)]
+pub struct GemFeatures {
+    /// Trace several wavelengths, each with its own index of refraction.
+    pub dispersion: bool,
+    /// Photon-mapped caustics on the floor.
+    pub caustics: bool,
+    /// 2x2 supersampling per pixel.
+    pub ssaa: bool,
+    /// Beer-Lambert absorption, which gives the sapphire and emerald their colour.
+    pub absorption: bool,
+}
+
+impl GemFeatures {
+    pub const ALL: Self = Self {
+        dispersion: true,
+        caustics: true,
+        ssaa: true,
+        absorption: true,
+    };
+}
+
 pub fn gems() -> (Scene, Film) {
+    gems_with(GemFeatures::ALL)
+}
+
+pub fn gems_with(features: GemFeatures) -> (Scene, Film) {
     let film = Film::new(1920, 1080);
     let camera = Camera::new(
         vec3(0.0, 2.3, 3.4),
@@ -403,7 +430,13 @@ pub fn gems() -> (Scene, Film) {
     let mut scene = Scene::new(camera);
     scene.trace_depth = 12;
     scene.background = Color::from(0x08080c);
-    scene.caustics_photon_count = 1_000_000;
+    scene.caustics_photon_count = if features.caustics { 1_000_000 } else { 0 };
+    if !features.dispersion {
+        scene.wavelengths = 1;
+    }
+    if !features.ssaa {
+        scene.ssaa_subdivisions = 1;
+    }
 
     scene.add_light(Light {
         position: vec3(-3.0, 5.0, 3.0),
@@ -494,6 +527,17 @@ pub fn gems() -> (Scene, Film) {
             b: 0.693, // -ln(0.5)
         },
         dispersion: 0.014,
+    };
+
+    // Clear stones, to show that absorption is where the colour comes from.
+    let (sapphire, emerald) = if features.absorption {
+        (sapphire, emerald)
+    } else {
+        let clear = |stone: Dielectric| Dielectric {
+            absorption: Color::BLACK,
+            ..stone
+        };
+        (clear(sapphire), clear(emerald))
     };
 
     for (dielectric, (x, z)) in [
