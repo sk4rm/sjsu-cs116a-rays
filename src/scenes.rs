@@ -629,7 +629,7 @@ pub fn caustics() -> (Scene, Film) {
             dielectric: Some(Dielectric {
                 ior: 1.5,
                 absorption: Color::BLACK,
-                dispersion: 0.0,
+                dispersion: 0.1,
             }),
             ..simple_diffuse(Color::WHITE)
         },

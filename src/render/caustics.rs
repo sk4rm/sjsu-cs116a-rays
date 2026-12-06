@@ -126,12 +126,14 @@ impl Scene {
                     let phi = 2.0 * PI * rng.next_f32();
                     let direction = cos_theta * cone.axis
                         + sin_theta * (phi.cos() * tangent + phi.sin() * bitangent);
+
+                    let (wavelength_nm, tint) = self.random_wavelengths(&mut rng);
                     let ray = Ray::new(light.position, direction);
 
                     if let Some(photon) = self.trace_photon(
                         ray,
-                        power,
-                        SODIUM_D_NM,
+                        tint * power,
+                        wavelength_nm,
                         light.position,
                         false,
                         self.trace_depth,
@@ -272,5 +274,29 @@ impl Scene {
 
         // Power per area formula.
         (1.0 / (PI * radius * radius)) * power
+    }
+
+    fn random_wavelengths(&self, rng: &mut Rng) -> (f32, Color) {
+        if self.wavelengths <= 1 {
+            return (SODIUM_D_NM, Color::WHITE);
+        }
+
+        let band_nm = (Self::WAVELENGTH_MAX - Self::WAVELENGTH_MIN) / self.wavelengths as f32;
+
+        let mut sum_weights = Color::BLACK;
+        for i in 0..self.wavelengths {
+            let wavelength_nm = Self::WAVELENGTH_MIN + (i as f32 + 0.5) * band_nm;
+            sum_weights += Color::from_wavelength(wavelength_nm);
+        }
+        let mean_weight = (1.0 / self.wavelengths as f32) * sum_weights;
+
+        // `min` because rounding might turn 0.99999 * wavelengths into wavelengths.
+        let band = ((rng.next_f32() * self.wavelengths as f32) as u32).min(self.wavelengths - 1);
+        let wavelength_nm = Self::WAVELENGTH_MIN + (band as f32 + 0.5) * band_nm;
+
+        (
+            wavelength_nm,
+            Color::from_wavelength(wavelength_nm) / mean_weight,
+        )
     }
 }

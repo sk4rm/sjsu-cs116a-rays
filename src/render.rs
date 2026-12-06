@@ -46,6 +46,8 @@ pub struct Scene {
 impl Scene {
     const EPSILON: f32 = 0.001;
     const IOR_AIR: f32 = 1.0;
+    const WAVELENGTH_MIN: f32 = 400.0;
+    const WAVELENGTH_MAX: f32 = 700.0;
 
     pub fn new(camera: Camera) -> Self {
         Self {
@@ -117,19 +119,16 @@ impl Scene {
             return self.trace_with_wavelength(ray, self.trace_depth, SODIUM_D_NM);
         }
 
-        const WAVELENGTH_MIN: f32 = 400.0;
-        const WAVELENGTH_MAX: f32 = 700.0;
-
         // Final color
         let mut color = Color::BLACK;
 
         // As in "white light", the sum of all wavelengths (after converting to RGB).
         let mut white = Color::BLACK;
 
-        let band_nm = (WAVELENGTH_MAX - WAVELENGTH_MIN) / self.wavelengths as f32;
+        let band_nm = (Self::WAVELENGTH_MAX - Self::WAVELENGTH_MIN) / self.wavelengths as f32;
         for i in 0..self.wavelengths {
             // Sample the middle wavelength of the band.
-            let wavelength_nm = WAVELENGTH_MIN + (i as f32 + 0.5) * band_nm;
+            let wavelength_nm = Self::WAVELENGTH_MIN + (i as f32 + 0.5) * band_nm;
 
             // Get the approximate color represented by the wavelength.
             let tint = Color::from_wavelength(wavelength_nm);
