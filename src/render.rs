@@ -40,6 +40,11 @@ pub struct Scene {
     /// How far around a point to look for photons.
     pub caustics_radius: f32,
 
+    /// Inverse-square falloff for point lights: `Some(d0)` scales a light by
+    /// `(d0 / d)^2` at distance `d`, so it has its set intensity at `d0`.
+    /// `None` (the default) keeps lights at full strength at any distance.
+    pub light_falloff: Option<f32>,
+
     caustics: PhotonGrid,
 }
 
@@ -61,6 +66,7 @@ impl Scene {
             ssaa_subdivisions: 2,
             caustics_photon_count: 0,
             caustics_radius: 0.05,
+            light_falloff: None,
             caustics: PhotonGrid::default(),
         }
     }
@@ -307,12 +313,16 @@ impl Scene {
         let view_direction = (self.camera.origin() - hit.point).normalize();
 
         for light in &self.lights {
-            let light_coefficient = light.intensity * light.color;
-
             // Shadows.
             let elevated_point = hit.point + Self::EPSILON * hit.normal;
             let light_direction = (light.position - elevated_point).normalize();
             let light_distance = (light.position - elevated_point).length();
+
+            let falloff = self
+                .light_falloff
+                .map_or(1.0, |d0| (d0 / light_distance).powi(2));
+            let light_coefficient = falloff * light.intensity * light.color;
+
             let shadow_check = Ray::new(elevated_point, light_direction);
             let is_blocked = self
                 .shapes

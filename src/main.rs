@@ -46,6 +46,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             absorption: false,
             ..GemFeatures::ALL
         }),
+        "handout_gems" => scenes::handout_gems(),
         "prism" => scenes::prism(),
         "caustics" => scenes::caustics(),
         _ => return Err(format!("unknown scene '{scene_name}'").into()),

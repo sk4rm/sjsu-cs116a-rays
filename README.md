@@ -26,6 +26,7 @@ Run it from the repository root, since scenes load files from `assets/`. The arg
 | `gems_no_caustics` | The hero scene without the photon pass | `renders/gems_no_caustics.png` |
 | `gems_no_absorption` | The hero scene with clear stones (no Beer–Lambert absorption) | `renders/gems_no_absorption.png` |
 | `gems_no_ssaa` | The hero scene with one sample per pixel | `renders/gems_no_ssaa.png` |
+| `handout_gems` | A recreation of the handout's Project A sample image: a paler sapphire, a pink diamond and a paler emerald, tipped over on a pale studio floor that fades to black, 1800×1000 | `renders/handout_gems.png` |
 | `caustics` | A glass ball focusing light onto the floor (the photon-mapping test scene) | `renders/caustics.png` |
 | `prism` | A slit of white light split into its spectrum by a flint-glass prism (the dispersion test scene) | `renders/prism.png` |
 | `opaque` | The gem mesh with opaque materials, used to check the facet geometry | `renders/opaque.png` |
@@ -92,6 +93,7 @@ How the renderer handles the cases a refractive ray tracer has to get right:
 - **The studio panels** are unlit (`lit: false`) quads that glow. Point lights can't be seen in a mirror, so the stones' sparkle comes from reflecting and refracting these panels.
 - **Prism at minimum deviation:** `prism()` places the camera and the slit using δ/2 = asin(n sin 30°) − 30°, the angle a ray turns at each face of a 60° prism when it passes through symmetrically.
 - **Reproducible renders:** a seeded SplitMix64 generator (`src/utils.rs`) drives the photon pass. The photon map is built before rendering starts and is only read during it, so the same scene always produces the same image.
+- **Studio light for `handout_gems`:** a 7×7 grid of dim point lights stands in for a softbox, which softens the shadows. `Scene::light_falloff` turns on inverse-square falloff, (d₀/d)², so the floor fades into the black background with distance; it is off in every other scene. With it on, stored photons are scaled by d₀² instead of their own squared distance, so caustics stay in the same units as direct light. Shadow rays still treat the stones as opaque, so their shadows are darker than in the handout's image.
 - **No BVH:** the gem scene has 340 triangles, and each mesh is tested against its bounding sphere first, which is fast enough. A BVH would matter at the triangle counts of a full jewellery scene.
 
 ## Images
@@ -182,7 +184,7 @@ Each entry says what the work took from the paper, and where it does something s
 ## Video and poster
 
 - Video (5 minutes): TODO: Canvas link
-- Poster: TODO: `poster.pdf`
+- Poster: [`poster/poster.pdf`](poster/poster.pdf), built from the instructor's template by `poster/make_poster_pptx.py` (source: `poster/poster.pptx`)
 
 ## Assets and credits
 

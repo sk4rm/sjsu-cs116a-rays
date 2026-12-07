@@ -412,6 +412,90 @@ impl GemFeatures {
     };
 }
 
+/// The sapphire in the gem scenes: blue from absorbing red and green.
+fn sapphire() -> Dielectric {
+    Dielectric {
+        ior: 1.77,
+        absorption: Color {
+            r: 1.386, // -ln(0.25)
+            g: 0.799, // -ln(0.45)
+            b: 0.051, // -ln(0.95)
+        },
+        dispersion: 0.018,
+    }
+}
+
+/// A clear diamond.
+fn diamond() -> Dielectric {
+    Dielectric {
+        ior: 2.417,
+        absorption: Color::BLACK, // Clear
+        dispersion: 0.044,
+    }
+}
+
+/// The emerald in the gem scenes: green from absorbing red and blue.
+fn emerald() -> Dielectric {
+    Dielectric {
+        ior: 1.58,
+        absorption: Color {
+            r: 1.204, // -ln(0.3)
+            g: 0.105, // -ln(0.9)
+            b: 0.693, // -ln(0.5)
+        },
+        dispersion: 0.014,
+    }
+}
+
+/// A round brilliant made of the given stone, girdle at the origin.
+fn gem(dielectric: Dielectric) -> PolyMesh {
+    let mut gem = brilliant_diamond();
+    gem.material = Material {
+        lit: true,
+        diffuse: Color::WHITE,
+        specular: Color::BLACK,
+        phong_exponent: 0.0,
+        reflectivity: 1.0,
+        dielectric: Some(dielectric),
+        texture_image: None,
+    };
+    gem
+}
+
+/// An unlit quad that glows, for the stones to reflect and refract.
+fn glow_panel(center: Vec3, half_width: Vec3, half_height: Vec3, brightness: f32) -> PolyMesh {
+    PolyMesh {
+        vertices: vec![
+            center - half_width - half_height,
+            center + half_width - half_height,
+            center + half_width + half_height,
+            center - half_width + half_height,
+        ],
+        triangles: vec![
+            Triangle {
+                vertices: [0, 1, 2],
+                uvs: None,
+                normals: None,
+            },
+            Triangle {
+                vertices: [0, 2, 3],
+                uvs: None,
+                normals: None,
+            },
+        ],
+        material: Material {
+            lit: false,
+            diffuse: brightness * Color::WHITE,
+            specular: Color::BLACK,
+            phong_exponent: 0.0,
+            reflectivity: 0.0,
+            dielectric: None,
+            texture_image: None,
+        },
+        ..PolyMesh::default()
+    }
+}
+
 pub fn gems() -> (Scene, Film) {
     gems_with(GemFeatures::ALL)
 }
@@ -457,36 +541,7 @@ pub fn gems_with(features: GemFeatures) -> (Scene, Film) {
         (vec3(2.5, 5.0, 4.0), 0.8 * Vec3::X, 0.8 * Vec3::Y, 12.0),
         (vec3(-2.0, 6.0, -4.0), 0.8 * Vec3::X, 0.8 * Vec3::Y, 12.0),
     ] {
-        scene.add_shape(PolyMesh {
-            vertices: vec![
-                center - half_width - half_height,
-                center + half_width - half_height,
-                center + half_width + half_height,
-                center - half_width + half_height,
-            ],
-            triangles: vec![
-                Triangle {
-                    vertices: [0, 1, 2],
-                    uvs: None,
-                    normals: None,
-                },
-                Triangle {
-                    vertices: [0, 2, 3],
-                    uvs: None,
-                    normals: None,
-                },
-            ],
-            material: Material {
-                lit: false,
-                diffuse: brightness * Color::WHITE,
-                specular: Color::BLACK,
-                phong_exponent: 0.0,
-                reflectivity: 0.0,
-                dielectric: None,
-                texture_image: None,
-            },
-            ..PolyMesh::default()
-        });
+        scene.add_shape(glow_panel(center, half_width, half_height, brightness));
     }
 
     scene.add_shape(Plane {
@@ -505,29 +560,7 @@ pub fn gems_with(features: GemFeatures) -> (Scene, Film) {
 
     let pavilion_depth = 0.5 * 40.75f32.to_radians().tan();
 
-    let sapphire = Dielectric {
-        ior: 1.77,
-        absorption: Color {
-            r: 1.386, // -ln(0.25)
-            g: 0.799, // -ln(0.45)
-            b: 0.051, // -ln(0.95)
-        },
-        dispersion: 0.018,
-    };
-    let diamond = Dielectric {
-        ior: 2.417,
-        absorption: Color::BLACK, // Clear
-        dispersion: 0.044,
-    };
-    let emerald = Dielectric {
-        ior: 1.58,
-        absorption: Color {
-            r: 1.204, // -ln(0.3)
-            g: 0.105, // -ln(0.9)
-            b: 0.693, // -ln(0.5)
-        },
-        dispersion: 0.014,
-    };
+    let (sapphire, diamond, emerald) = (sapphire(), diamond(), emerald());
 
     // Clear stones, to show that absorption is where the colour comes from.
     let (sapphire, emerald) = if features.absorption {
@@ -545,18 +578,128 @@ pub fn gems_with(features: GemFeatures) -> (Scene, Film) {
         (diamond, (0.0, 0.3)),
         (emerald, (1.25, -0.3)),
     ] {
-        let mut gem = brilliant_diamond();
-        gem.material = Material {
-            lit: true,
-            diffuse: Color::WHITE,
-            specular: Color::BLACK,
-            phong_exponent: 0.0,
-            reflectivity: 1.0,
-            dielectric: Some(dielectric),
-            texture_image: None,
-        };
+        let mut gem = gem(dielectric);
         gem.transform(Mat4::from_translation(vec3(x, pavilion_depth, z)));
         scene.add_shape(gem);
+    }
+
+    (scene, film)
+}
+
+/// A pink diamond: absorbs green most, so a muted red and blue pass.
+fn pink_diamond() -> Dielectric {
+    Dielectric {
+        absorption: Color {
+            r: 0.511, // -ln(0.6)
+            g: 1.204, // -ln(0.3)
+            b: 0.693, // -ln(0.5)
+        },
+        ..diamond()
+    }
+}
+
+/// The same stone with its absorption scaled, so `factor < 1` is a paler stone.
+fn paler(stone: Dielectric, factor: f32) -> Dielectric {
+    Dielectric {
+        absorption: factor * stone.absorption,
+        ..stone
+    }
+}
+
+/// Rotates a gem, then drops it so its lowest vertex rests on the floor at (x, z).
+fn place_on_floor(mut gem: PolyMesh, rotation: Mat4, x: f32, z: f32) -> PolyMesh {
+    gem.transform(rotation);
+    let lowest = gem
+        .vertices
+        .iter()
+        .map(|vertex| vertex.y)
+        .fold(f32::INFINITY, f32::min);
+    gem.transform(Mat4::from_translation(vec3(x, -lowest, z)));
+    gem
+}
+
+/// Recreates the Project A sample image in the handout: a sapphire, a pink
+/// diamond and an emerald, tipped over at different angles on a pale studio
+/// floor that fades to black, under a soft overhead light.
+pub fn handout_gems() -> (Scene, Film) {
+    let film = Film::new(1800, 1000);
+    let camera = Camera::new(
+        vec3(0.0, 1.35, 4.3),
+        vec3(0.0, 0.25, 0.0),
+        Vec3::Y,
+        film.aspect_ratio(),
+        32.0,
+        0.001,
+        f32::INFINITY,
+    );
+    let mut scene = Scene::new(camera);
+    scene.trace_depth = 12;
+    scene.background = Color::BLACK;
+    scene.ambient = 0.1;
+    scene.caustics_photon_count = 40_000;
+
+    // A wide softbox high above the stones: a 7x7 grid of dim lights gives
+    // soft-edged shadows. With falloff, the floor darkens away from it, into
+    // the black of the background.
+    let softbox_center = vec3(0.0, 6.0, 0.0);
+    let softbox_half_size = 3.0;
+    let grid = 7;
+    scene.light_falloff = Some(softbox_center.length());
+    for i in 0..grid {
+        for j in 0..grid {
+            let s = (i as f32 + 0.5) / grid as f32 * 2.0 - 1.0;
+            let t = (j as f32 + 0.5) / grid as f32 * 2.0 - 1.0;
+            scene.add_light(Light {
+                position: softbox_center + softbox_half_size * vec3(s, 0.0, t),
+                color: Color::WHITE,
+                intensity: 1.0 / (grid * grid) as f32,
+            });
+        }
+    }
+
+    // Unlit panels for the facets to reflect: the softbox itself, plus two
+    // strip lights to the sides. All are out of the camera's view.
+    for (center, half_width, half_height, brightness) in [
+        (softbox_center + 0.01 * Vec3::Y, 3.0 * Vec3::X, 3.0 * Vec3::Z, 2.5),
+        (vec3(-4.5, 2.5, 1.0), 0.6 * Vec3::Z, 1.5 * Vec3::Y, 8.0),
+        (vec3(4.5, 2.5, 0.0), 0.6 * Vec3::Z, 1.5 * Vec3::Y, 8.0),
+        (vec3(0.0, 3.0, 7.0), 2.0 * Vec3::X, 1.0 * Vec3::Y, 4.0),
+    ] {
+        scene.add_shape(glow_panel(center, half_width, half_height, brightness));
+    }
+
+    scene.add_shape(floor(Material {
+        lit: true,
+        diffuse: Color::from(0xd6d6dc),
+        specular: Color::BLACK,
+        phong_exponent: 0.0,
+        reflectivity: 0.0,
+        dielectric: None,
+        texture_image: None,
+    }));
+
+    let deg = f32::to_radians;
+    for (dielectric, rotation, (x, z)) in [
+        // On its side, table turned up and to the right, culet to the lower left.
+        (
+            paler(sapphire(), 0.6),
+            Mat4::from_rotation_x(deg(40.0)) * Mat4::from_rotation_z(deg(-55.0)),
+            (-1.45, 0.1),
+        ),
+        // Tipped toward the camera, table facing it.
+        (
+            pink_diamond(),
+            Mat4::from_rotation_z(deg(6.0)) * Mat4::from_rotation_x(deg(45.0)),
+            (0.0, -0.2),
+        ),
+        // Tipped away and rolled, showing the pavilion, culet to the front.
+        (
+            paler(emerald(), 0.6),
+            Mat4::from_rotation_z(deg(-20.0)) * Mat4::from_rotation_x(deg(-45.0)),
+            (1.5, 0.1),
+        ),
+    ] {
+        scene.add_shape(place_on_floor(gem(dielectric), rotation, x, z));
     }
 
     (scene, film)

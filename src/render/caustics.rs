@@ -177,9 +177,14 @@ impl Scene {
             }
 
             // Photon mapping already accounts for inverse square distance falloff,
-            // and cosine angle falloff, but Lambertian shading doesn't do the former.
-            // So, we have to undo the distance falloff to be consistent with `shade_local`.
-            let power = light_position.distance_squared(hit.point) * power;
+            // and cosine angle falloff, but Lambertian shading doesn't do the former
+            // unless `light_falloff` is set. So, undo the distance falloff down to the
+            // reference distance used by `shade_local` (none at all by default).
+            let reference_distance_squared = match self.light_falloff {
+                Some(d0) => d0 * d0,
+                None => light_position.distance_squared(hit.point),
+            };
+            let power = reference_distance_squared * power;
 
             return Some(Photon {
                 position: hit.point,
