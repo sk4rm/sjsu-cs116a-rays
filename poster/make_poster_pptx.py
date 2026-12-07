@@ -32,6 +32,7 @@ GOLD = (0xF0, 0xA8, 0x00)
 INK = (0x1A, 0x1A, 0x1A)
 MUTED = (0x55, 0x5B, 0x66)
 TINT = (0xEE, 0xF2, 0xF7)
+BACKGROUND = (0xAA, 0xBA, 0xC9)  # the template's slide background
 
 FONT = "Arial Narrow"
 FONT_DIR = "/System/Library/Fonts/Supplemental/"
@@ -344,12 +345,17 @@ class Poster:
                     r._r.get_or_add_rPr().set("baseline", "30000")
         return tb
 
-    def rect(self, x, y, w, h, color, name=None):
+    def rect(self, x, y, w, h, color, name=None, outline=None):
+        """A filled rectangle; outline=(r, g, b) draws a 0.75 pt edge like the template's panels."""
         from pptx.enum.shapes import MSO_SHAPE
         sh = self.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
         sh.fill.solid()
         sh.fill.fore_color.rgb = RGBColor(*color)
-        sh.line.fill.background()
+        if outline:
+            sh.line.color.rgb = RGBColor(*outline)
+            sh.line.width = Pt(0.75)
+        else:
+            sh.line.fill.background()
         sh.shadow.inherit = False
         if name:
             sh.name = name
@@ -366,13 +372,22 @@ class Poster:
         print("wrote", OUT)
 
 
-def formula_runs(formula):
-    """Cambria Math runs; text after '^' up to the end is superscript."""
-    base, _, sup = formula.partition("^")
-    runs = [T(base, font="Cambria Math", size=34)]
+def formula_runs(formula, size=34):
+    """Cambria Math runs; text after '^' up to the end is superscript.
+
+    Spaces become narrow no-break spaces, as in typeset maths, so a formula
+    stays short and never wraps in the middle.
+    """
+    base, _, sup = formula.replace(" ", "\u202f").partition("^")
+    runs = [T(base, font="Cambria Math", size=size)]
     if sup:
-        runs.append(T(sup, font="Cambria Math", size=34, sup=True))
+        runs.append(T(sup, font="Cambria Math", size=size, sup=True))
     return runs
+
+
+def M(t, **o):
+    """An inline maths run, in Cambria Math."""
+    return (t, dict(o, font="Cambria Math"))
 
 
 def B(t, **o):
@@ -393,7 +408,7 @@ def T(t, **o):
 def main():
     P = Poster()
 
-    P.set_runs(153, ["Final Project: Rendering Gemstones", "Brilliance, Fire, Colour and Caustics in a Rust Ray Tracer"])
+    P.set_runs(153, ["Final Project: Rendering Gemstones", "Brilliance, Fire, Color and Caustics in a Rust Ray Tracer"])
     # second line of the title shape is the course instructor line; add it back as a third paragraph
     title = next(s for s in P.shapes if s.shape_id == 153).text_frame
     p2 = title.paragraphs[1]
@@ -403,11 +418,11 @@ def main():
     title.paragraphs[2].runs[0].text = "Course Instructor: Kevin Smith"
     title.paragraphs[2].runs[0].font.size = Pt(44)
     title.paragraphs[2].runs[0].font.bold = False
-    P.set_runs(169, ["Zi Hong", None])
+    P.set_runs(169, ["Zi Hong Teoh", None])
     stu = next(s for s in P.shapes if s.shape_id == 169).text_frame
     stu.paragraphs[1].alignment = PP_ALIGN.LEFT
     r = stu.paragraphs[1].add_run()
-    r.text = "CS 116A · Fall 2026\nProject A: Gemstones"
+    r.text = "CS 116A · Fall 2026"
     r.font.size = Pt(32)
     r.font.bold = False
     r.font.color.rgb = RGBColor(255, 255, 255)
@@ -417,16 +432,21 @@ def main():
 
     # ---------------- hero, across columns 1 and 2
     span_w = COL_X[1] + COL_W - COL_X[0]
-    P.rect(COL_X[0], TOP, span_w, 10.75, (255, 255, 255), "Hero backing")
-    P.header("Three round brilliants, every effect computed from the optics", COL_X[0], TOP, span_w)
     hx, hy, hw = COL_X[0] + 0.3, TOP + 0.57 + 0.3, span_w - 0.6
-    hh = hw / 2.5
+    below_hero = hy + hw / 2.5 + 0.87  # where the columns' first headers start
+    # The hero is its own panel, separated from the columns below by a gap as wide
+    # as the gaps between columns. The image is cropped shorter to make room.
+    gap = COL_X[1] - (COL_X[0] + COL_W)
+    hero_bottom = below_hero - gap
+    hh = hero_bottom - 0.65 - 0.12 - hy
+    P.rect(COL_X[0] - 0.05, hero_bottom, span_w + 0.1, gap, BACKGROUND, "Gap below hero")
+    P.rect(COL_X[0], TOP, span_w, hero_bottom - TOP, (255, 255, 255), "Hero panel", outline=(0, 0, 0))
+    P.header("Three Brilliant-cut Gemstones", COL_X[0], TOP, span_w)
     P.picture(crop_to(load("gems"), (100, 260, 1840, 956), hw, hh), hx, hy, hw, hh, "Hero image")
     y = hy + hh + 0.12
     P.text([[B("Sapphire "), T("n = 1.77, absorbs red and green   "), B("Diamond "),
              T("n = 2.417, clear   "), B("Emerald "), T("n = 1.58, absorbs red and blue")]],
            hx, y, hw, 0.55, size=SMALL, color=MUTED, align=PP_ALIGN.CENTER)
-    below_hero = y + 0.75
 
     # ---------------- column 1: introduction and the cut
     y = below_hero
@@ -441,7 +461,7 @@ def main():
            "and shows each one switched off and on.")],
     ], x1, y, cw, 4.3)
     y += 4.3
-    y += P.header("Methodology: building the cut", COL_X[0], y, COL_W) + 0.3
+    y += P.header("Methodology", COL_X[0], y, COL_W) + 0.3
     tile_w = (cw - 0.2) / 3
     tile_h = tile_w * 0.62
     steps = [("gems_girdle_only", "1 girdle"), ("gems_pavilion_3", "2 pavilion"), ("gems_opaque", "3 crown")]
@@ -460,7 +480,7 @@ def main():
 
     # ---------------- column 2: two passes and the math
     y = below_hero
-    y += P.header("Methodology: two passes", COL_X[1], y, COL_W) + 0.3
+    y += P.header("Methodology (cont.)", COL_X[1], y, COL_W) + 0.3
     ph = 5.2
     P.picture(pipeline_diagram(cw, ph), x2, y, cw, ph, "Two-pass pipeline diagram")
     y += ph + 0.25
@@ -470,25 +490,25 @@ def main():
            "nearby photons as caustics.")],
     ], x2, y, cw, 2.55)
     y += 2.55
-    y += P.header("The math, in my own words", COL_X[1], y, COL_W) + 0.25
+    y += P.header("Relevant Maths", COL_X[1], y, COL_W) + 0.25
     eqs = [
-        ("Refraction (Snell)", "k = 1 − η²(1 − cos²θ)",
-         "k < 0: the ray can't leave the stone, so all of it reflects."),
-        ("Fresnel (Schlick)", "R = R₀ + (1 − R₀)(1 − cos θ)⁵",
-         "The share that reflects; it grows at grazing angles."),
-        ("Absorption (Beer–Lambert)", "T = e^−σd",
-         "Light fades along distance d inside; σ per R, G, B sets the colour."),
+        ("Refraction (Snell's Law)", "n₁ sin θ₁ = n₂ sin θ₂",
+         "Refracted rays move closer or further from the normal depending on the material."),
+        ("Fresnel (Schlick's Approximation)", "R = R₀ + (1 − R₀)(1 − cos θ)⁵",
+         "Mix reflection and refraction."),
+        ("Absorption", "T = e^−σd",
+         "The greater the distance traveled, the greater that specific wavelength getting absorbed."),
         ("Dispersion (Cauchy)", "n(λ) = A + B / λ²",
          "Fitted to the stone's index at 589 nm and its dispersion."),
-        ("Caustics (photon map)", "E ≈ ΣΦₚ / πr²",
-         "Photon power within radius r over the disk's area."),
+        ("Caustics", "E ≈ ΣΦₚ / πr²",
+         "Total light in a surface is the sum of all photons' power."),
     ]
     eq_h = (BOTTOM - 0.3 - y - 0.15 * (len(eqs) - 1)) / len(eqs)
     for name, formula, words in eqs:
         P.text([
-            [B(name + "    ", color=NAVY, size=26)] + formula_runs(formula),
-            [T(words, size=25, color=MUTED)],
-        ], x2, y, cw, eq_h, fill=TINT, inset=0.2, space_after=4, anchor=MSO_ANCHOR.MIDDLE, name=f"Equation: {name}")
+            [B(name + "   ", color=NAVY, size=24)] + formula_runs(formula, size=30),
+            [(t, dict(o, size=25, color=MUTED)) for t, o in ([T(words)] if isinstance(words, str) else words)],
+        ], x2, y, cw, eq_h, fill=TINT, inset=0.15, space_after=4, anchor=MSO_ANCHOR.MIDDLE, name=f"Equation: {name}")
         y += eq_h + 0.15
 
     # ---------------- column 3: before and after, measurement
@@ -499,10 +519,10 @@ def main():
     y += 1.0
     pw = (cw - 0.15) / 2
     pairs = [
-        ("Dispersion: fire", "gems_no_dispersion", "1 wavelength", "3 wavelengths", (735, 430, 1195, 720)),
-        ("Absorption: colour", "gems_no_absorption", "clear", "Beer–Lambert", (205, 300, 665, 590)),
-        ("Photon mapping: caustics", "gems_no_caustics", "no photons", "6 M photons", (1190, 410, 1650, 700)),
-        ("Supersampling: clean edges", "gems_no_ssaa", "1 ray / pixel", "2×2 rays", (1040, 450, 1200, 550)),
+        ("Dispersion", "gems_no_dispersion", "1 wavelength", "3 wavelengths", (735, 430, 1195, 720)),
+        ("Absorption", "gems_no_absorption", "clear", "Beer–Lambert", (205, 300, 665, 590)),
+        ("Caustics (photon mapping)", "gems_no_caustics", "no photons", "6 M photons", (1190, 410, 1650, 700)),
+        ("Super-sampling Anti-aliasing (SSAA)", "gems_no_ssaa", "1 ray / pixel", "2×2 rays", (1040, 450, 1200, 550)),
     ]
     ph = pw * 0.63
     for title, off, a, b, box in pairs:
@@ -514,7 +534,7 @@ def main():
         y += ph + 0.3
 
     y += 0.05
-    y += P.header("Measurement: what each feature costs", COL_X[2], y, COL_W) + 0.15
+    y += P.header("Measurements", COL_X[2], y, COL_W) + 0.15
     data = CategoryChartData()
     cats = [
         "Base renderer (3.2 s)",
@@ -565,28 +585,29 @@ def main():
 
     # ---------------- column 4: bug, summary, references
     y = TOP
-    y += P.header("Analysis: a bug and its fix", COL_X[3], y, COL_W) + 0.3
+    y += P.header("Bug Image Example", COL_X[3], y, COL_W) + 0.3
     bw_ = (cw - 0.15) / 2
     bh_ = bw_ * 0.75
     P.picture(badge(crop_to(load("miles_morales"), (0, 0, 800, 600), bw_, bh_), "BUG"), x4, y, bw_, bh_, "Bug image")
     P.picture(badge(crop_to(load("glass"), (0, 0, 800, 600), bw_, bh_), "FIXED"), x4 + bw_ + 0.15, y, bw_, bh_, "Fixed image")
     y += bh_ + 0.2
     P.text([
-        [T("Schlick was given "), T("d · n", font="Cambria Math"), T(", which is negative because the normal faces "
-           "the incoming ray. So (1 − cos θ)⁵ reached 32 instead of staying in [0, 1], every bounce made it worse, "
+        [T("Schlick was given "), T("𝐝·𝐧", font="Cambria Math"), T(", which is negative because "),
+         T("𝐧", font="Cambria Math"), T(" faces the incoming ray. So "), T("(1 − 𝐝·𝐧)⁵", font="Cambria Math"),
+         T(" reached 32 instead of staying in [0, 1], every bounce made it worse, "
            "and the 8-bit output clamped to black, white and red. "), B("Fix: "), T("use "),
-         T("−d · n", font="Cambria Math"), T(", taken on the air side.")],
+         T("−𝐝·𝐧", font="Cambria Math"), T(", taken on the air side.")],
     ], x4, y, cw, 3.0, size=28)
     y += 3.0
 
-    y += P.header("Test scenes: dispersion and caustics", COL_X[3], y, COL_W) + 0.3
+    y += P.header("Test Scenes", COL_X[3], y, COL_W) + 0.3
     th_ = bw_ * 0.75
     P.picture(badge(crop_to(load("prism"), (250, 110, 560, 340), bw_, th_), "Prism, 16 λ"), x4, y, bw_, th_, "Prism test")
     P.picture(badge(crop_to(load("caustics"), (130, 90, 770, 570), bw_, th_), "Glass ball caustic"),
               x4 + bw_ + 0.15, y, bw_, th_, "Caustics test")
     y += th_ + 0.45
 
-    y += P.header("Summary/Conclusions", COL_X[3], y, COL_W) + 0.25
+    y += P.header("Conclusions", COL_X[3], y, COL_W) + 0.25
     P.text([
         [B("Each effect needed its own piece of optics, "), T("and each can be switched off to see it alone.")],
         [B("Limits: "), T("fixed wavelength bands (stripes in a spectrum), one index per stone "
@@ -596,7 +617,7 @@ def main():
     ], x4, y, cw, 4.6, size=28, space_after=12)
     y += 4.6
 
-    y += P.header("Key References", COL_X[3], y, COL_W) + 0.2
+    y += P.header("References", COL_X[3], y, COL_W) + 0.2
     refs = [
         ("[1] T. Whitted. An improved illumination model for shaded display. CACM 23(6), 1980.",
          "The recursive reflect/refract tree."),
@@ -617,8 +638,6 @@ def main():
     ref_h = BOTTOM - y - 1.9
     P.text(paras, x4, y, cw, ref_h, size=26, space_after=12)
     y += ref_h
-    P.text([[I("Full list of 10, with what each contributed: README.md", size=20, color=MUTED)]],
-           x4, y, cw, 0.4, size=20, space_after=0)
     y += 0.45
     y += P.header("Acknowledgements", COL_X[3], y, COL_W) + 0.15
     P.text([[T("Thanks to Professor Kevin Smith for the course and guidance.")]], x4, y, cw, 0.6, size=24)
