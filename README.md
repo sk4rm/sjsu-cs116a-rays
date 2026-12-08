@@ -29,7 +29,7 @@ Run it from the repository root, since scenes load files from `assets/`. The arg
 | `handout_gems` | A recreation of the handout's Project A sample image: a paler sapphire, a pink diamond and a paler emerald, tipped over on a pale studio floor that fades to black, 1800×1000 | `renders/handout_gems.png` |
 | `caustics` | A glass ball focusing light onto the floor (the photon-mapping test scene) | `renders/caustics.png` |
 | `prism` | A slit of white light split into its spectrum by a flint-glass prism (the dispersion test scene) | `renders/prism.png` |
-| `opaque` | The gem mesh with opaque materials, used to check the facet geometry | `renders/opaque.png` |
+| `opaque` | The gem mesh with opaque materials, used to check the facet geometry | `renders/opaque.png` (checked in as `renders/gems_opaque.png`) |
 | `glass`, `tinted` | Steps on the way: a clear glass ball (refraction and Fresnel), then tinted glass (absorption) | `renders/<scene>.png` |
 | `mirror`, `earth` | From earlier assignments: a mirror ball (reflection), and a textured earth with an OBJ chicken | `renders/<scene>.png` |
 
@@ -183,7 +183,7 @@ Each entry says what the work took from the paper, and where it does something s
 
 ## Video and poster
 
-- Video (5 minutes): TODO: Canvas link
+- Video (5 minutes): [`video/Main Timeline.mp4`](https://github.com/sk4rm/sjsu-cs116a-rays/blob/final/video/Main%20Timeline.mp4) (also uploaded to Canvas). The three spinning diagrams in it (dispersion, light cones, photon grid) are rendered by `video/*_spin.swift`, e.g. `swift video/photongrid_spin.swift video/photongrid_spin.mp4`.
 - Poster: [`poster/poster.pdf`](poster/poster.pdf), built from the instructor's template by `poster/make_poster_pptx.py` (source: `poster/poster.pptx`)
 
 ## Assets and credits
