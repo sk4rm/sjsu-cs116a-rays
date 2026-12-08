@@ -42,7 +42,7 @@ Run it from the repository root, since scenes load files from `assets/`. The arg
 
 ## What is new for the final project
 
-The project starts from the renderer built in earlier assignments, which is the `main` branch: the camera, rays, spheres, planes, OBJ triangle meshes, texture mapping, Lambert and Blinn–Phong shading, and shadows. Everything from reflection onwards (14 Nov to 5 Dec 2026) is on the `final` branch. `git diff main final` shows it: over 1,700 lines added across 17 source files. That covers:
+The project starts from the renderer built in earlier assignments, tagged `base`: the camera, rays, spheres, planes, OBJ triangle meshes, texture mapping, Lambert and Blinn–Phong shading, and shadows. Everything from reflection onwards (14 Nov to 5 Dec 2026) was built on the `final` branch, which has since been merged into `main`. `git diff base final -- src` shows it: over 1,900 lines added across 17 source files. That covers:
 
 - **New files:** `src/shapes/gem.rs`, `src/dielectric.rs`, `src/render/caustics.rs`, `src/shapes/bounding_sphere.rs`, `src/scenes.rs` and `src/utils.rs` (a small seeded random number generator).
 - **Extended files:** `src/render.rs` (refraction, Fresnel, total internal reflection, absorption, dispersion, supersampling and parallel rendering) and `src/color.rs` (wavelength to RGB, tone mapping).
